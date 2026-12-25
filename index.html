@@ -97,6 +97,7 @@
   .total{display:flex;align-items:center;gap:8px;margin-top:10px}
   .total input{flex:0 0 110px;font-weight:700;text-align:right}
   .chartbox{height:230px;position:relative}
+input.masked{-webkit-text-security:disc;text-security:disc}
 </style>
 </head>
 <body>
@@ -111,7 +112,7 @@
          measurements:[{date,waga,...}], favorites:[{nazwa,kcal,typ,b,t,w}], lastBackup }
    Wpis: { id, nazwa, kcal, typ:"posiłek"|"trening", b?, t?, w? }  (b, t, w = białko, tłuszcz, węglowodany w g)
    ============================================================ */
-const APP_VER = "2.0";
+const APP_VER = "2.1";
 const APP_DATE = "25.12.2026";
 const KEY = "kcal-app-v1";
 const $ = (id) => document.getElementById(id);
@@ -343,13 +344,14 @@ async function geminiRequest(model, parts, temperature){
     method:"POST",
     headers:{
       "Content-Type":"application/json",
-      "x-goog-api-key": S.apiKey  // klucz w nagłówku, nie w URL, bo adresy trafiają do logów
+      "x-goog-api-key": cleanKey(S.apiKey)  // klucz w nagłówku, nie w URL, bo adresy trafiają do logów
     },
     body: JSON.stringify({ contents: [{ parts: parts }], generationConfig })
   });
   const data = await res.json();
   if(data.error){
-    const err = new Error((data.error.message||"Błąd API")+" [HTTP "+res.status+"]");
+    const zlyKlucz = /API key not valid|API_KEY_INVALID/i.test(data.error.message||"");
+    const err = new Error(zlyKlucz ? "Google odrzuca klucz API jako nieprawidłowy. Wejdź w Ustawienia, dotknij „Sprawdź klucz” i wklej go jeszcze raz z AI Studio" : (data.error.message||"Błąd API")+" [HTTP "+res.status+"]");
     err.status = res.status;
     throw err;
   }
@@ -1035,9 +1037,50 @@ function profileFormHTML(mode){
       <input type="number" inputmode="numeric" id="prof-limit" value="${esc(window._limitDraft ?? p.limit ?? sug ?? "")}" oninput="window._limitTouched=true;window._limitDraft=this.value"></label>
     ${mode==="edit"?'<div class="hint" style="margin:-8px 0 12px">Zmiana limitu działa od bieżącego dnia. Historia zostaje bez zmian.</div>':""}
     <label><div class="lbl">Klucz API Gemini (aistudio.google.com → Get API key)</div>
-      <input type="password" id="prof-key" value="${esc(window._keyDraft ?? (S&&S.apiKey) ?? "")}" oninput="window._keyDraft=this.value" placeholder="AIza..." autocomplete="off"></label>
+      <input type="text" id="prof-key" class="${window._keyShow?"":"masked"}" value="${esc(window._keyDraft ?? (S&&S.apiKey) ?? "")}" oninput="window._keyDraft=this.value;keyInfo()" placeholder="AIza..." autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+    <div style="display:flex;gap:8px;margin:-6px 0 8px">
+      <button type="button" style="flex:1" onclick="toggleKeyShow()" id="key-show-btn">${window._keyShow?"Ukryj klucz":"Pokaż klucz"}</button>
+      <button type="button" style="flex:1" onclick="checkKey()">Sprawdź klucz</button>
+    </div>
+    <div class="hint" id="key-info" style="margin:0 0 12px">${keyInfoTxt(window._keyDraft ?? (S&&S.apiKey) ?? "")}</div>
     <button class="primary" style="width:100%" onclick="saveProfile('${mode}')">${mode==="edit"?"Zapisz zmiany":"Zaczynamy"}</button>`;
 }
+/* Klucz API: czyścimy wklejone śmieci (spacje, znaki niewidoczne, cudzysłowy) i pokazujemy, co faktycznie siedzi w polu. */
+function cleanKey(v){ return String(v||"").replace(/[\s\u200B-\u200D\u2060\uFEFF"'„”“‘’]/g,""); }
+function keyInfoTxt(v){
+  const k = cleanKey(v);
+  if(!k) return "Brak klucza. Bez niego działa tylko ręczne wpisywanie kalorii.";
+  let t = `W polu: ${k.length} znaków, początek „${k.slice(0,4)}”, koniec „${k.slice(-4)}”.`;
+  if(/…|\.\.\./.test(k)) t += " Klucz zawiera wielokropek, czyli to skrócony podgląd, a nie cały klucz. W AI Studio użyj przycisku kopiowania przy kluczu.";
+  else if(k.length<30) t += " To za krótko na klucz Gemini. Skopiuj go w AI Studio przyciskiem kopiowania, nie z listy.";
+  else if(!/^[\x21-\x7E]+$/.test(k)) t += " Klucz zawiera nietypowe znaki. Skopiuj go jeszcze raz.";
+  return t;
+}
+function keyInfo(msg){ const el=$("key-info"); if(el) el.textContent = msg || keyInfoTxt($("prof-key").value); }
+function toggleKeyShow(){
+  window._keyShow = !window._keyShow;
+  $("prof-key").classList.toggle("masked", !window._keyShow);
+  $("key-show-btn").textContent = window._keyShow ? "Ukryj klucz" : "Pokaż klucz";
+}
+/* Sprawdzenie klucza: lista modeli, bez kosztu i bez wysyłania danych. */
+async function checkKey(){
+  const k = cleanKey($("prof-key").value);
+  if(!k){ keyInfo("Najpierw wklej klucz."); return; }
+  if(!/^[\x21-\x7E]+$/.test(k)){ keyInfo(keyInfoTxt(k)); return; }
+  keyInfo("Sprawdzam klucz...");
+  try{
+    const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1", { headers:{ "x-goog-api-key": k } });
+    const data = await res.json().catch(()=>({}));
+    if(res.ok){ keyInfo(keyInfoTxt(k)+" Google przyjmuje ten klucz. Dotknij „"+(S?"Zapisz zmiany":"Zaczynamy")+"”, żeby go zapisać."); return; }
+    keyInfo(keyInfoTxt(k)+" "+keyErrTxt((data.error&&data.error.message)||"", res.status));
+  }catch(e){ keyInfo("Nie udało się połączyć z Google. Sprawdź internet i spróbuj ponownie."); }
+}
+function keyErrTxt(msg, status){
+  if(/API key not valid|API_KEY_INVALID/i.test(msg)) return "Google odrzuca ten klucz jako nieprawidłowy. Najczęściej to niepełny klucz albo klucz usunięty w AI Studio. Skopiuj go tam jeszcze raz przyciskiem kopiowania albo utwórz nowy.";
+  if(status===403) return "Google zna ten klucz, ale nie pozwala go tu użyć (403): "+msg;
+  return "Odpowiedź Google: "+(msg||("HTTP "+status));
+}
+
 /* Pola profilu nie przerysowują ekranu, żeby klawiatura w telefonie nie chowała się po każdej cyfrze. */
 function setProf(k,v,mode){
   const t = mode==="edit" ? window._edit : window._onb;
@@ -1054,7 +1097,7 @@ function setProf(k,v,mode){
 function saveProfile(mode){
   const t = mode==="edit" ? window._edit : window._onb;
   const limit = num($("prof-limit").value);
-  const key = $("prof-key").value.trim();
+  const key = cleanKey($("prof-key").value);
   if(!t.wzrost||!t.waga||!t.wiek||!limit){ alert("Uzupełnij wzrost, wagę, wiek i limit."); return; }
   if(mode==="edit"){
     S.profile = {...S.profile, ...t, limit};
