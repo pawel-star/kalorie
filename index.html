@@ -2,38 +2,59 @@
 <html lang="pl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Licznik kalorii (Gemini)</title>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Licznik kalorii</title>
+<meta name="theme-color" content="#2F6B4F">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Kalorie">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <style>
   :root{
     --bg:#F6F7F5; --ink:#1C2321; --muted:#66716B; --card:#FFF; --line:#E2E6E1;
     --green:#2F6B4F; --green-soft:#E7F0EB; --red:#B3402A; --red-soft:#F7E9E5;
-    --amber:#8A6D1F;
+    --amber:#8A6D1F; --amber-soft:#F6EFD9;
   }
   *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
   body{margin:0;background:var(--bg);color:var(--ink);
-    font-family:system-ui,-apple-system,sans-serif;font-size:15px}
-  .wrap{max-width:560px;margin:0 auto;padding:20px 14px 60px}
+    font-family:system-ui,-apple-system,sans-serif;font-size:15px;
+    -webkit-tap-highlight-color:transparent}
+  .wrap{max-width:560px;margin:0 auto;
+    padding:calc(16px + env(safe-area-inset-top)) 14px calc(86px + env(safe-area-inset-bottom))}
   h1{font-size:20px;margin:0}
   .header{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:12px}
   .limit-badge{font-size:13px;color:var(--muted);font-family:ui-monospace,Menlo,monospace}
-  .tabs{display:flex;gap:6px;margin-bottom:14px}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:14px}
+  .nav{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--card);border-top:1px solid var(--line);
+    padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
+  .nav-in{max-width:560px;margin:0 auto;display:flex;gap:4px}
+  .nav button{flex:1;border:none;background:none;padding:6px 2px;font-size:11px;font-weight:600;color:var(--muted);
+    display:flex;flex-direction:column;align-items:center;gap:2px;min-height:48px;border-radius:10px}
+  .nav button .ico{font-size:20px;line-height:1}
+  .nav button.on{color:var(--green);background:var(--green-soft)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:12px}
   .card.soft{background:var(--green-soft);border:none}
   .card.warn{background:var(--red-soft);border:none}
-  button{padding:10px 16px;border-radius:8px;cursor:pointer;font-size:14px;font-weight:600;
-    border:1px solid var(--line);background:var(--card);color:var(--ink)}
+  .card.info{background:var(--amber-soft);border:none}
+  .card.pend{border:2px solid var(--green)}
+  button{padding:10px 16px;border-radius:8px;cursor:pointer;font-size:15px;font-weight:600;min-height:44px;
+    border:1px solid var(--line);background:var(--card);color:var(--ink);font-family:inherit;touch-action:manipulation}
   button.primary{background:var(--green);color:#fff;border:none}
   button.danger{color:var(--red)}
-  button.small{padding:5px 9px;font-size:12px}
+  button.small{padding:6px 12px;font-size:13px;min-height:36px}
   button:disabled{opacity:.5;cursor:default}
   .row{display:flex;gap:8px}
   .row>button{flex:1}
   input,select,textarea{width:100%;padding:10px 12px;border-radius:8px;border:1px solid var(--line);
-    font-size:15px;background:#fff;color:var(--ink);font-family:inherit}
-  textarea{min-height:60px;resize:vertical}
+    font-size:16px;background:#fff;color:var(--ink);font-family:inherit;min-height:44px}
+  input[type=checkbox]{width:20px;height:20px;min-height:0;flex:0 0 auto}
+  textarea{min-height:64px;resize:vertical}
   label{display:block;margin-bottom:14px}
+  .field{margin-bottom:14px}
   .lbl{font-size:13px;color:var(--muted);margin-bottom:5px}
   .hint{font-size:12px;color:var(--muted);margin-top:6px}
   .err{color:var(--red);font-size:13px;margin-top:8px}
@@ -41,21 +62,40 @@
   .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
   .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-variant-numeric:tabular-nums}
   .receipt{font-family:ui-monospace,Menlo,monospace;font-size:14px;background:#FCFDFB}
-  .receipt .rrow{display:flex;justify-content:space-between;padding:4px 0}
-  .receipt .rrow.b{font-weight:700}
+  .receipt .rrow{display:flex;justify-content:space-between;gap:8px;padding:4px 0}
+  .receipt .rrow.b{font-weight:700;font-size:16px}
   .receipt .sep{border-top:1px dashed var(--line);margin:6px 0;padding-top:6px}
-  .receipt .last{padding-bottom:8px;margin-bottom:8px;border-bottom:1px dashed var(--line)}
+  .receipt .last{display:flex;align-items:center;gap:8px;padding-bottom:8px;margin-bottom:8px;border-bottom:1px dashed var(--line)}
+  .receipt .last span{flex:1}
+  .bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin:8px 0 2px}
+  .bar div{height:100%;background:var(--green)}
+  .bar.bad div{background:var(--red)}
   .over{color:var(--red);font-weight:700}
-  .entry{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
-  .entry .name{flex:1}
-  .pill{font-size:12px;font-weight:700;padding:3px 8px;border-radius:20px}
+  .daynav{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+  .daynav .d{flex:1;text-align:center;font-weight:700}
+  .daynav button{flex:0 0 48px;padding:0;font-size:20px}
+  .entry{display:flex;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--line);font-size:14px;cursor:pointer}
+  .entry .name{flex:1;min-width:0}
+  .entry .sub{font-size:12px;color:var(--muted);margin-top:2px}
+  .acts{display:flex;gap:6px;flex-wrap:wrap;padding:0 0 10px}
+  .chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 4px;margin-top:10px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .chips::-webkit-scrollbar{display:none}
+  .chip{flex:0 0 auto;border-radius:20px;padding:6px 12px;font-size:13px;min-height:36px;font-weight:500;white-space:nowrap;max-width:240px;overflow:hidden;text-overflow:ellipsis}
+  .chip b{font-weight:700;color:var(--green)}
+  .pill{font-size:12px;font-weight:700;padding:3px 8px;border-radius:20px;white-space:nowrap}
   .pill.ok{background:var(--green-soft);color:var(--green)}
   .pill.bad{background:var(--red-soft);color:var(--red)}
   table{width:100%;font-size:13px;border-collapse:collapse}
   th{color:var(--muted);text-align:left;padding:6px}
   td{padding:6px;border-top:1px solid var(--line)}
-  .skl{margin-top:10px;font-size:13px;font-family:ui-monospace,Menlo,monospace;color:var(--muted)}
-  .skl div{display:flex;justify-content:space-between;padding:2px 0}
+  .skl{margin-top:10px;font-size:13px}
+  .skl .s{display:flex;align-items:center;gap:6px;padding:4px 0;border-top:1px solid var(--line)}
+  .skl .s .n{flex:1;min-width:0}
+  .skl .s input{width:74px;flex:0 0 74px;padding:6px 8px;min-height:38px;text-align:right}
+  .skl .s .k{flex:0 0 68px;text-align:right;color:var(--muted)}
+  .skl .s button{flex:0 0 36px;padding:0;min-height:36px;color:var(--red)}
+  .total{display:flex;align-items:center;gap:8px;margin-top:10px}
+  .total input{flex:0 0 110px;font-weight:700;text-align:right}
   .chartbox{height:230px;position:relative}
 </style>
 </head>
@@ -63,78 +103,230 @@
 <div class="wrap" id="app"></div>
 <script>
 /* ============================================================
-   Licznik kalorii — wersja samodzielna (www / plik lokalny)
-   Dane: localStorage. AI: Gemini API (Google) z własnym kluczem.
+   Licznik kalorii, wersja samodzielna (www / plik lokalny / ekran początkowy telefonu)
+   Dane: localStorage (klucz "kcal-app-v1"). AI: Gemini API (Google) z własnym kluczem.
+
+   Format danych (zgodny wstecz z wersją 1):
+   S = { profile, apiKey, currentDay:{date,entries}, history:[{date,zjedzone,spalone,netto,limit,entries?}],
+         measurements:[{date,waga,...}], favorites:[{nazwa,kcal,typ,b,t,w}], lastBackup }
+   Wpis: { id, nazwa, kcal, typ:"posiłek"|"trening", b?, t?, w? }  (b, t, w = białko, tłuszcz, węglowodany w g)
    ============================================================ */
+const APP_VER = "2.0";
+const APP_DATE = "25.12.2026";
 const KEY = "kcal-app-v1";
 const $ = (id) => document.getElementById(id);
-const todayStr = () => {
-  const d = new Date();
-  return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0");
-};
+const pad = (n) => String(n).padStart(2,"0");
+const dstr = (d) => d.getFullYear() + "-" + pad(d.getMonth()+1) + "-" + pad(d.getDate());
+const todayStr = () => dstr(new Date());
 const emptyDay = () => ({ date: todayStr(), entries: [] });
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const num = (v) => { const n = typeof v==="number" ? v : parseFloat(String(v ?? "").replace(",", ".")); return Number.isFinite(n) ? n : 0; };
+const r1 = (v) => Math.round(v*10)/10;
+let _uid = 0;
+function uid(){ _uid = Math.max(_uid+1, Date.now()); return _uid; }
+function parseDate(s){ const [y,m,d] = s.split("-").map(Number); return new Date(y, m-1, d); }
+function shiftDate(s,n){ const x = parseDate(s); x.setDate(x.getDate()+n); return dstr(x); }
+function niceDate(s){ const x = parseDate(s); return ["nd.","pon.","wt.","śr.","czw.","pt.","sob."][x.getDay()] + " " + x.getDate() + "." + pad(x.getMonth()+1); }
+function daysBetween(a,b){ return Math.round((parseDate(b)-parseDate(a))/86400000); }
 
 /* ---------- stan ---------- */
-let S = null;            // {profile, currentDay, history, measurements, apiKey}
+let S = null;            // dane zapisane w telefonie
 let view = "dzisiaj";
-let pending = null;      // {nazwa,kcal,typ,pewnosc,skladniki}
+let dayView = null;      // null = dziś, inaczej data oglądanego dnia
+let typ = "posiłek";     // co dodajemy: posiłek albo trening
+let draft = "";          // tekst w polu wpisu
+let pending = null;      // szacunek czekający na akceptację
+let scrollPend = false;
 let busy = false;
 let lastErr = "";
 let lastEntryId = null;
+let openId = null;       // wpis z rozwiniętymi przyciskami
 let editId = null;
 let metric = "waga";
 let chartRef = null;
+let limitNote = null;    // propozycja limitu po nowym pomiarze wagi
+let quick = [];          // ulubione i ostatnie pokazane pod polem wpisu
 
-function load(){ try{ const r = localStorage.getItem(KEY); return r ? JSON.parse(r) : null; }catch{ return null; } }
+function load(){ try{ const r = localStorage.getItem(KEY); return r ? normalize(JSON.parse(r)) : null; }catch{ return null; } }
 function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){ console.error(e); } }
+
+/* ---------- dane: zgodność ze starszą wersją ---------- */
+function sums(entries){
+  let zj=0, sp=0, b=0, t=0, w=0, bezMakro=0;
+  for(const e of entries){
+    if(e.typ==="trening"){ sp += num(e.kcal); continue; }
+    zj += num(e.kcal);
+    if(e.b==null && e.t==null && e.w==null) bezMakro++;
+    b += num(e.b); t += num(e.t); w += num(e.w);
+  }
+  return { zjedzone:zj, spalone:sp, netto:zj-sp, b:Math.round(b), t:Math.round(t), w:Math.round(w), bezMakro };
+}
+/* Dzień zapisany wersją 1 ma tylko sumy. Pokazujemy go jako dwa wpisy zbiorcze. */
+function entriesOf(rec){
+  if(Array.isArray(rec.entries)) return rec.entries;
+  const base = Number(String(rec.date).replace(/-/g,""))*10;
+  const out = [];
+  if(num(rec.zjedzone)) out.push({ id:base+1, nazwa:"Posiłki (suma dnia)", kcal:num(rec.zjedzone), typ:"posiłek", stary:true });
+  if(num(rec.spalone)) out.push({ id:base+2, nazwa:"Treningi (suma dnia)", kcal:num(rec.spalone), typ:"trening", stary:true });
+  return out;
+}
+function recalc(rec){
+  const s = sums(rec.entries);
+  rec.zjedzone = s.zjedzone; rec.spalone = s.spalone; rec.netto = s.netto;
+  return rec;
+}
+function sortHistory(){ S.history.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0); }
+function normalize(s){
+  if(!s || !s.profile) return null;
+  if(!s.currentDay || !Array.isArray(s.currentDay.entries)) s.currentDay = emptyDay();
+  if(!Array.isArray(s.history)) s.history = [];
+  if(!Array.isArray(s.measurements)) s.measurements = [];
+  if(!Array.isArray(s.favorites)) s.favorites = [];
+  /* dwa zapisy z tą samą datą (błąd wersji 1) łączymy w jeden dzień */
+  const map = new Map();
+  for(const d of s.history){
+    if(!d || !d.date) continue;
+    const ex = map.get(d.date);
+    if(!ex){ map.set(d.date, d); continue; }
+    ex.entries = entriesOf(ex).concat(entriesOf(d).map((e,i)=>({...e, id:e.stary ? e.id+10*(i+1) : e.id})));
+    recalc(ex);
+  }
+  s.history = [...map.values()].sort((a,b)=>a.date<b.date?-1:1);
+  return s;
+}
+
+/* ---------- dni ---------- */
+function putHistory(rec){
+  const ex = S.history.find(h=>h.date===rec.date);
+  if(ex){ ex.entries = entriesOf(ex).concat(rec.entries); recalc(ex); }
+  else { S.history.push(recalc(rec)); sortHistory(); }
+}
+/* Zmiana daty: wczorajszy dzień idzie do historii. Wołane na starcie, po powrocie do aplikacji i przed każdym wpisem. */
+function rollover(){
+  if(!S || !S.currentDay) return false;
+  if(S.currentDay.date === todayStr()) return false;
+  const d = S.currentDay;
+  if(d.entries.length>0) putHistory({ date:d.date, entries:d.entries, limit:S.profile.limit });
+  S.currentDay = emptyDay();
+  lastEntryId = null; openId = null; editId = null;
+  save();
+  return true;
+}
+function activeDate(){ return dayView || S.currentDay.date; }
+function isToday(){ return activeDate() === S.currentDay.date; }
+function getDay(create){
+  const date = activeDate();
+  if(date === S.currentDay.date) return S.currentDay;
+  let rec = S.history.find(h=>h.date===date);
+  if(!rec){
+    rec = { date, entries:[], limit:S.profile.limit, zjedzone:0, spalone:0, netto:0 };
+    if(create){ S.history.push(rec); sortHistory(); }
+    return rec;
+  }
+  if(!Array.isArray(rec.entries)){
+    if(!create) return { ...rec, entries: entriesOf(rec) };
+    rec.entries = entriesOf(rec);
+  }
+  return rec;
+}
+function dayLimit(day){ return day===S.currentDay ? S.profile.limit : (num(day.limit) || S.profile.limit); }
+function afterChange(day){
+  if(day !== S.currentDay){
+    recalc(day);
+    if(!day.entries.length) S.history = S.history.filter(h=>h!==day);
+  }
+  save();
+}
+function goDay(n){
+  const d = shiftDate(activeDate(), n);
+  if(d > S.currentDay.date) return;
+  dayView = d === S.currentDay.date ? null : d;
+  pending = null; openId = null; editId = null; lastEntryId = null; lastErr = "";
+  render();
+}
+function openDay(date){
+  dayView = date === S.currentDay.date ? null : date;
+  view = "dzisiaj"; pending = null; openId = null; editId = null; lastEntryId = null;
+  render(); window.scrollTo(0,0);
+}
 
 /* ---------- logika ---------- */
 function bmi(w,h){ const m=h/100; return w&&h ? w/(m*m) : 0; }
 function bmiLabel(v){ return v<18.5?"niedowaga":v<25?"norma":v<30?"nadwaga":"otyłość"; }
 function normRange(h){ const m=h/100; return [Math.round(18.5*m*m), Math.round(24.9*m*m)]; }
-function suggestLimit(p){
+function currentWeight(){
+  for(let i=S.measurements.length-1;i>=0;i--){ if(S.measurements[i].waga!=null) return num(S.measurements[i].waga); }
+  return num(S.profile.waga);
+}
+/* Propozycja limitu: Mifflin-St Jeor, deficyt najwyżej 400 kcal i najwyżej 20% zapotrzebowania,
+   nie mniej niż 1200 kcal (kobieta) albo 1500 kcal (mężczyzna). */
+function suggestInfo(p){
   if(!p.waga||!p.wzrost||!p.wiek) return null;
   const bmr = 10*p.waga + 6.25*p.wzrost - 5*p.wiek + (p.plec==="mężczyzna"?5:-161);
   const tdee = bmr * (p.aktywnosc||1.2);
-  const def = p.wagaDocelowa && p.wagaDocelowa < p.waga ? 400 : 0;
-  return Math.round((tdee-def)/50)*50;
+  const deficyt = p.wagaDocelowa && p.wagaDocelowa < p.waga ? Math.min(400, Math.round(tdee*0.2)) : 0;
+  const prog = p.plec==="mężczyzna" ? 1500 : 1200;
+  const raw = Math.round((tdee-deficyt)/50)*50;
+  return { limit: Math.max(raw, prog), deficyt, prog, odProgu: raw < prog };
 }
-function sums(entries){
-  const zj = entries.filter(e=>e.typ==="posiłek").reduce((a,e)=>a+e.kcal,0);
-  const sp = entries.filter(e=>e.typ==="trening").reduce((a,e)=>a+e.kcal,0);
-  return { zjedzone:zj, spalone:sp, netto:zj-sp };
-}
-function parseManual(text){
-  const m = text.trim().match(/^(.*?)[\s,]*(\d+)\s*(kcal)?$/i);
+function suggestLimit(p){ const i = suggestInfo(p); return i ? i.limit : null; }
+function profNum(p){ return {...p, waga:num(p.waga), wzrost:num(p.wzrost), wiek:num(p.wiek), wagaDocelowa:num(p.wagaDocelowa)}; }
+
+/* Wpis z liczbą na końcu. "obiad 650 kcal" to zawsze kalorie. Sama liczba ("obiad 650") idzie do
+   akceptacji jako kalorie z możliwością przekazania do AI, a mała liczba ("jajka 3", "rower 45")
+   od razu do AI, bo to raczej sztuki albo minuty. */
+function parseManual(text, jakiTyp){
+  const t = text.trim();
+  let m = t.match(/^(.*?)[\s,:]*(\d+(?:[.,]\d+)?)\s*kcal\.?$/i);
+  if(m) return { nazwa: m[1].trim() || "Wpis", kcal: Math.round(num(m[2])), pewna:true };
+  m = t.match(/^(.*?)[\s,:]*(\d+)$/);
   if(!m) return null;
-  return { nazwa: m[1].trim() || "Wpis", kcal: parseInt(m[2],10), pewnosc:"wysoka" };
-}
-function closeDay(saveHist){
-  const d = S.currentDay;
-  if(saveHist && d.entries.length>0){
-    S.history.push({ date:d.date, ...sums(d.entries), limit:S.profile.limit });
-  }
-  S.currentDay = emptyDay();
-  lastEntryId = null; pending = null;
-  save();
+  const n = parseInt(m[2],10);
+  if(n < (jakiTyp==="trening" ? 100 : 30)) return null;
+  return { nazwa: m[1].trim() || "Wpis", kcal: n, pewna:false };
 }
 
+/* ---------- składniki i sumy ---------- */
+function normSkl(list){
+  return (Array.isArray(list)?list:[]).map(s=>{
+    let g = num(s.gramy ?? s.g), k = num(s.kcal_100g), b = num(s.bialko_100g), t = num(s.tluszcz_100g), w = num(s.wegle_100g);
+    const kc = num(s.kcal);
+    if(!g){ const m = String(s.ilosc||"").match(/(\d+(?:[.,]\d+)?)\s*(g|ml)\b/i); if(m) g = num(m[1]); }
+    if(!k && (b||t||w)) k = 4*b + 9*t + 4*w;
+    if(!k && kc && g) k = kc/g*100;
+    if(!g && kc && k) g = kc/k*100;
+    if(!g && kc){ g = 100; k = kc; }
+    k = Math.min(900, Math.max(0, k));
+    return { nazwa:String(s.nazwa||"składnik"), g:Math.round(g), k:r1(k), b:r1(b), t:r1(t), w:r1(w) };
+  }).filter(s=>s.g>0);
+}
+function sklKcal(s){ return Math.round(s.g*s.k/100); }
+function totals(skl){
+  let kcal=0,b=0,t=0,w=0;
+  for(const s of skl){ kcal += s.g*s.k/100; b += s.g*s.b/100; t += s.g*s.t/100; w += s.g*s.w/100; }
+  return { kcal:Math.round(kcal), b:Math.round(b), t:Math.round(t), w:Math.round(w) };
+}
+function makroTxt(o){ return (o.b==null && o.t==null && o.w==null) ? "" : `B ${Math.round(num(o.b))} · T ${Math.round(num(o.t))} · W ${Math.round(num(o.w))} g`; }
+
 /* ---------- AI (Gemini) ---------- */
+const MEAL_JSON = `Odpowiedz WYŁĄCZNIE poprawnym JSON, bez tekstu przed ani po, w formacie:
+{"nazwa":"krótka nazwa całego posiłku po polsku","skladniki":[{"nazwa":"składnik","gramy":liczba,"kcal_100g":liczba,"bialko_100g":liczba,"tluszcz_100g":liczba,"wegle_100g":liczba}],"pewnosc":"wysoka" lub "średnia" lub "niska"}`;
+
 const MEAL_RULES = `Zasady szacowania:
-1. Rozbij opis na pojedyncze składniki i oszacuj każdy osobno, potem zsumuj.
-2. Przeliczaj polskie miary domowe na gramy/mililitry, przyjmuj typowe wartości:
+1. Rozbij opis na pojedyncze składniki. Dla każdego podaj masę zjedzonej porcji w gramach (napoje: 1 ml = 1 g) oraz wartości na 100 g produktu w tej postaci, w jakiej jest jedzony (ryż i makaron ugotowane, mięso po obróbce), według typowych tabel wartości odżywczych.
+2. Nie licz sumy kalorii. Sumę policzy aplikacja z gramów i wartości na 100 g, dlatego obie liczby muszą być realne.
+3. Przeliczaj polskie miary domowe na gramy, przyjmuj typowe wartości:
    szklanka = 250 ml, łyżka płatków/kaszy = ok. 10 g, łyżka cukru/miodu = ok. 20 g,
    łyżka oleju/masła = ok. 12 g, łyżeczka = 1/3 łyżki, kromka chleba = ok. 35 g,
    garść orzechów = ok. 30 g, plaster sera/wędliny = ok. 20 g, jajko M = ok. 55 g.
-3. Jeśli użytkownik nie podał ilości, przyjmij typową polską porcję i obniż pewność do "średnia".
-4. Jeśli nie znasz produktu, przyjmij najbliższy odpowiednik i pewność "niska". Nigdy nie odmawiaj szacunku.
-5. Zawsze podaj konkretną liczbę kcal większą od zera, chyba że wpis ewidentnie nie jest jedzeniem.
+4. Tłuszcz do smażenia, sos, masło na pieczywie i cukier w napoju podaj jako osobne składniki, jeśli z opisu albo ze zdjęcia wynika, że były.
+5. Jeśli użytkownik podał wartości z opakowania albo kalorie składnika, użyj ich zamiast własnego szacunku.
+6. Jeśli użytkownik nie podał ilości, przyjmij typową polską porcję i obniż pewność do "średnia".
+7. Jeśli nie znasz produktu, przyjmij najbliższy odpowiednik i pewność "niska". Nigdy nie odmawiaj szacunku.
 
-Odpowiedz WYŁĄCZNIE poprawnym JSON, bez tekstu przed ani po, w formacie:
-{"nazwa":"krótka nazwa całego posiłku po polsku","skladniki":[{"nazwa":"składnik","ilosc":"np. 250 ml","kcal":liczba}],"kcal":suma_liczba_calkowita,"typ":"posiłek","pewnosc":"wysoka" lub "średnia" lub "niska"}`;
+${MEAL_JSON}`;
 
-/* Model: aliasy "-latest" zawsze wskazują aktualny, żywy model — konkretne wersje
+/* Model: aliasy "-latest" zawsze wskazują aktualny, żywy model. Konkretne wersje
    (1.5, 2.0, 2.5...) Google regularnie wyłącza i wtedy API zwraca 404.
    Główny: Flash-Lite (najtańszy, wystarcza do szacowania posiłków).
    Zapasowy: pełny Flash, gdyby Lite był chwilowo przeciążony. */
@@ -143,35 +335,33 @@ const GEMINI_FALLBACK = "gemini-flash-latest";
 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
-async function geminiRequest(model, parts){
+async function geminiRequest(model, parts, temperature){
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+  const generationConfig = { responseMimeType: "application/json" }; // wymusza czysty JSON na wyjściu
+  if(temperature!=null) generationConfig.temperature = temperature;
   const res = await fetch(url, {
     method:"POST",
     headers:{
       "Content-Type":"application/json",
-      "x-goog-api-key": S.apiKey  // klucz w nagłówku, nie w URL — adresy trafiają do logów
+      "x-goog-api-key": S.apiKey  // klucz w nagłówku, nie w URL, bo adresy trafiają do logów
     },
-    body: JSON.stringify({
-      contents: [{ parts: parts }],
-      generationConfig: {
-        responseMimeType: "application/json" // Wymusza czysty JSON na wyjściu
-      }
-    })
+    body: JSON.stringify({ contents: [{ parts: parts }], generationConfig })
   });
   const data = await res.json();
-  console.log("Odpowiedź API ("+model+", status "+res.status+"):", JSON.stringify(data).slice(0,800));
   if(data.error){
     const err = new Error((data.error.message||"Błąd API")+" [HTTP "+res.status+"]");
     err.status = res.status;
     throw err;
   }
   if(!res.ok){ const err = new Error("HTTP "+res.status); err.status = res.status; throw err; }
-  if(!data.candidates || !data.candidates[0].content) throw new Error("Pusta odpowiedź od modelu");
+  if(!data.candidates || !data.candidates[0] || !data.candidates[0].content) throw new Error("Pusta odpowiedź od modelu");
   return data.candidates[0].content.parts[0].text;
 }
 
-async function callAI(parts){
-  if(!S.apiKey) throw new Error("Brak klucza API — wklej go w zakładce Ustawienia");
+/* temperature 0.2 przy szacunkach: ten sam opis ma dawać zbliżony wynik za każdym razem */
+async function callAI(parts, temperature){
+  if(!S.apiKey) throw new Error("Brak klucza API. Wklej go w zakładce Ustawienia");
+  if(!navigator.onLine) throw new Error("Brak internetu. Szacowanie przez AI wymaga sieci");
 
   /* Plan: 3 próby na modelu głównym z odczekaniem (503/429 to chwilowe przeciążenie),
      potem 1 próba na modelu zapasowym. Inne błędy (zły klucz, 404) nie są ponawiane. */
@@ -185,7 +375,7 @@ async function callAI(parts){
   for(const step of plan){
     if(step.wait) await sleep(step.wait);
     try{
-      text = await geminiRequest(step.model, parts);
+      text = await geminiRequest(step.model, parts, temperature);
       break;
     }catch(e){
       lastError = e;
@@ -193,31 +383,70 @@ async function callAI(parts){
       if(!retryable) throw e;
     }
   }
-  if(text===null) throw new Error("Serwery Google są chwilowo przeciążone (próbowałem 4 razy, także na modelu zapasowym). Odczekaj minutę i spróbuj ponownie, albo wpisz kcal ręcznie. ["+(lastError&&lastError.message||"")+"]");
-
-  const p = JSON.parse(text);
-
-  if(typeof p.kcal!=="number") p.kcal = parseInt(p.kcal,10)||0;
-  if(Array.isArray(p.skladniki) && p.skladniki.length){
-    const suma = p.skladniki.reduce((a,s)=>a+(Number(s.kcal)||0),0);
-    if(suma>0) p.kcal = Math.round(suma);
-  }
-  return p;
+  if(text===null) throw new Error("Serwery Google są chwilowo przeciążone (4 próby, także na modelu zapasowym). Odczekaj minutę i spróbuj ponownie albo wpisz kalorie ręcznie. ["+(lastError&&lastError.message||"")+"]");
+  const czysty = String(text).replace(/^\s*```(?:json)?/i,"").replace(/```\s*$/,"").trim();
+  try{ return JSON.parse(czysty); }
+  catch{ throw new Error("Model odpowiedział w złym formacie"); }
 }
 
-function mealTextPrompt(t){ 
-    return [{ text: `Oszacuj kaloryczność posiłku opisanego przez użytkownika: "${t}".\n\n${MEAL_RULES}` }]; 
+function mealTextPrompt(t){
+  return [{ text: `Oszacuj wartość odżywczą posiłku opisanego przez użytkownika: "${t}".\n\n${MEAL_RULES}` }];
 }
-
 function mealPhotoPrompt(b64, mt, note){
   return [
-    { text: `Rozpoznaj, co jest na zdjęciu posiłku${note?` (podpowiedź użytkownika: "${note}")`:""} i oszacuj kaloryczność. Oceń wielkość porcji po proporcjach na zdjęciu (talerz ma zwykle 24-26 cm średnicy).\n\n${MEAL_RULES}` },
+    { text: `Rozpoznaj, co jest na zdjęciu posiłku${note?` (podpowiedź użytkownika: "${note}")`:""} i oszacuj jego wartość odżywczą. Oceń wielkość porcji po proporcjach na zdjęciu (talerz ma zwykle 24-26 cm średnicy).\n\n${MEAL_RULES}` },
     { inlineData: { mimeType: mt, data: b64 } }
   ];
 }
+function labelPhotoPrompt(b64, mt, note){
+  return [
+    { text: `Na zdjęciu jest opakowanie produktu spożywczego z tabelą wartości odżywczych${note?` (podpowiedź użytkownika: "${note}")`:""}.
+1. Przepisz z tabeli wartości na 100 g albo 100 ml: energia w kcal, białko, tłuszcz, węglowodany. Przepisuj, nie szacuj.
+2. "gramy": jeśli użytkownik napisał, ile zjadł, użyj tej ilości. W innym razie weź porcję podaną na etykiecie, a gdy jej nie ma, masę netto opakowania. Gdy nie widać żadnej, wpisz 100.
+3. Podaj jeden składnik z nazwą produktu. Pewność "wysoka", gdy tabela jest czytelna.
+4. Jeśli tabeli nie da się odczytać albo to nie jest etykieta, oszacuj produkt jak zwykle i daj pewność "niska".
 
+${MEAL_JSON}
+Dodaj też pole "zrodlo":"etykieta", jeśli wartości pochodzą z tabeli.` },
+    { inlineData: { mimeType: mt, data: b64 } }
+  ];
+}
 function trainingPrompt(t,p){
-  return [{ text: `Oszacuj kalorie spalone podczas aktywności: "${t}". Profil: płeć ${p.plec}, waga ${p.waga} kg, wzrost ${p.wzrost} cm. Odpowiedz WYŁĄCZNIE poprawnym JSON: {"nazwa":"krótka nazwa","kcal":liczba_calkowita,"typ":"trening","pewnosc":"wysoka" lub "średnia" lub "niska"}` }];
+  return [{ text: `Oceń aktywność fizyczną opisaną przez użytkownika: "${t}". Profil: płeć ${p.plec}, wiek ${p.wiek} lat, waga ${currentWeight()} kg.
+1. Podaj intensywność jako MET według Compendium of Physical Activities oraz czas trwania w minutach.
+2. Nie licz kalorii. Policzy je aplikacja z MET, czasu i wagi.
+3. Jeśli użytkownik podał dystans zamiast czasu, oszacuj czas z typowego tempa. Jeśli nie podał ani czasu, ani dystansu, przyjmij typowy czas i pewność "średnia".
+4. Przy kilku aktywnościach podaj łączny czas i średni MET ważony czasem. Przy treningu siłowym licz cały czas razem z przerwami (MET zwykle 3,5-5).
+
+Odpowiedz WYŁĄCZNIE poprawnym JSON: {"nazwa":"krótka nazwa z czasem, np. Rower 45 min","met":liczba,"minuty":liczba,"pewnosc":"wysoka" lub "średnia" lub "niska"}` }];
+}
+
+function mealPending(r){
+  const skl = normSkl(r.skladniki);
+  const p = { nazwa:String(r.nazwa||"Posiłek"), typ:"posiłek", pewnosc:r.pewnosc||"średnia", skladniki:skl };
+  if(skl.length) Object.assign(p, totals(skl));
+  else {
+    p.kcal = Math.round(num(r.kcal));
+    if(!p.kcal) throw new Error("Model nie podał składników ani kalorii");
+  }
+  if(r.zrodlo==="etykieta") p.info = "Wartości przepisane z etykiety. Popraw gramy, jeśli zjadłeś inną ilość.";
+  return p;
+}
+/* Trening liczymy netto: (MET − 1) × waga × godziny. Kalorie, które organizm spaliłby w tym czasie
+   w spoczynku, są już w dziennym limicie, więc nie odejmujemy ich drugi raz. */
+function trainingPending(r){
+  const met = Math.min(20, Math.max(1, num(r.met)));
+  const min = Math.min(1440, Math.max(0, num(r.minuty)));
+  const waga = currentWeight();
+  const p = { nazwa:String(r.nazwa||"Trening"), typ:"trening", pewnosc:r.pewnosc||"średnia", skladniki:[] };
+  if(num(r.met) && min && waga){
+    p.kcal = Math.round((met-1) * waga * min/60);
+    p.info = `MET ${String(r1(met)).replace(".",",")} × ${Math.round(min)} min × ${String(waga).replace(".",",")} kg, bez kalorii, które spaliłbyś w tym czasie w spoczynku.`;
+  } else {
+    p.kcal = Math.round(num(r.kcal));
+    if(!p.kcal) throw new Error("Model nie podał intensywności ani czasu");
+  }
+  return p;
 }
 
 /* ---------- obraz ---------- */
@@ -247,81 +476,235 @@ function fileToBase64(f){
 }
 
 /* ---------- akcje ---------- */
-async function estimate(){
-  const ta = $("inp"); const typ = $("t-posilek").classList.contains("primary") ? "posiłek" : "trening";
-  const text = ta.value.trim();
+function showPending(p){ pending = p; scrollPend = true; }
+async function estimate(forceAI){
+  const text = draft.trim();
   if(!text || busy) return;
+  const jakiTyp = typ;
   lastErr = "";
-  const man = parseManual(text);
-  if(man){ pending = {...man, typ}; ta.value=""; render(); return; }
+  if(!forceAI){
+    const man = parseManual(text, jakiTyp);
+    if(man){
+      showPending({ nazwa:man.nazwa, kcal:man.kcal, typ:jakiTyp, pewnosc:"wysoka", skladniki:[], dwuznaczne:!man.pewna, tekst:text });
+      draft = ""; render(); return;
+    }
+  }
   busy = true; render();
   try{
-    const r = await callAI(typ==="trening" ? trainingPrompt(text,S.profile) : mealTextPrompt(text));
-    pending = { nazwa:r.nazwa, kcal:r.kcal, typ, pewnosc:r.pewnosc||"średnia", skladniki:r.skladniki };
-    ta.value="";
-  }catch(e){ lastErr = "Nie udało się oszacować: "+(e.message||"błąd")+". Spróbuj ponownie albo wpisz liczbę ręcznie (np. \"obiad 650\")."; }
+    if(jakiTyp==="trening") showPending(trainingPending(await callAI(trainingPrompt(text,S.profile), 0.2)));
+    else showPending(mealPending(await callAI(mealTextPrompt(text), 0.2)));
+    draft = "";
+  }catch(e){ lastErr = "Nie udało się oszacować: "+(e.message||"błąd")+". Spróbuj ponownie albo wpisz kalorie ręcznie (np. „obiad 650 kcal”)."; }
   busy = false; render();
 }
-async function onPhoto(ev){
+function askAIInstead(){
+  if(!pending || !pending.tekst) return;
+  draft = pending.tekst; typ = pending.typ; pending = null;
+  estimate(true);
+}
+async function onPhoto(ev, rodzaj){
   const file = ev.target.files && ev.target.files[0];
   if(!file || busy) return;
   lastErr=""; busy=true; render();
   let sizeInfo="";
-  const note = $("inp") ? $("inp").value.trim() : "";
+  const note = draft.trim();
+  const etykieta = rodzaj==="etykieta";
+  const prompt = etykieta ? labelPhotoPrompt : mealPhotoPrompt;
   try{
     let img;
-    try{ img = await prepareImage(file); sizeInfo=` (wysłano ${img.kb} kB JPEG)`; }
+    try{ img = etykieta ? await prepareImage(file,1600,0.85) : await prepareImage(file); sizeInfo=` (wysłano ${img.kb} kB JPEG)`; }
     catch{
-      if(file.size > 4.5*1024*1024) throw new Error(`Nie mogę skompresować zdjęcia, a oryginał ma ${(file.size/1024/1024).toFixed(1)} MB — za dużo dla API`);
+      if(file.size > 4.5*1024*1024) throw new Error(`Nie mogę skompresować zdjęcia, a oryginał ma ${(file.size/1024/1024).toFixed(1)} MB, za dużo dla API`);
       img = { base64: await fileToBase64(file), mediaType: file.type||"image/jpeg" };
       sizeInfo=` (wysłano oryginał ${Math.round(file.size/1024)} kB)`;
     }
     let r;
-    try{ r = await callAI(mealPhotoPrompt(img.base64,img.mediaType,note)); }
+    try{ r = await callAI(prompt(img.base64,img.mediaType,note), 0.2); }
     catch(e1){
       try{
-        const small = await prepareImage(file,600,0.6);
+        const small = etykieta ? await prepareImage(file,1100,0.75) : await prepareImage(file,600,0.6);
         sizeInfo=` (2. próba: ${small.kb} kB JPEG)`;
-        r = await callAI(mealPhotoPrompt(small.base64,small.mediaType,note));
+        r = await callAI(prompt(small.base64,small.mediaType,note), 0.2);
       }catch{ throw e1; }
     }
-    pending = { nazwa:r.nazwa, kcal:r.kcal, typ:"posiłek", pewnosc:r.pewnosc||"średnia", skladniki:r.skladniki };
-    if($("inp")) $("inp").value="";
+    showPending(mealPending(r));
+    draft = "";
   }catch(e){
-    lastErr = "Nie udało się przetworzyć zdjęcia: "+(e.message||"błąd")+sizeInfo+". Opisz posiłek tekstem albo wpisz kcal ręcznie.";
+    lastErr = "Nie udało się przetworzyć zdjęcia: "+(e.message||"błąd")+sizeInfo+". Opisz posiłek tekstem albo wpisz kalorie ręcznie.";
   }
   busy=false; ev.target.value=""; render();
 }
+
+/* szacunek do akceptacji */
+function pendG(i, v){
+  const s = pending.skladniki[i]; if(!s) return;
+  s.g = Math.max(0, num(v));
+  Object.assign(pending, totals(pending.skladniki));
+  const k = $("p-skl-"+i); if(k) k.textContent = sklKcal(s)+" kcal";
+  if($("p-kcal")) $("p-kcal").value = pending.kcal;
+  if($("p-makro")) $("p-makro").textContent = makroTxt(pending);
+}
+function pendDel(i){
+  pending.skladniki.splice(i,1);
+  if(pending.skladniki.length) Object.assign(pending, totals(pending.skladniki));
+  render();
+}
+function addEntry(e){
+  rollover();
+  const day = getDay(true);
+  day.entries.push(e);
+  afterChange(day);
+  lastEntryId = e.id; openId = null;
+}
 function savePending(){
-  const kcal = Number($("p-kcal").value)||0;
-  const nazwa = $("p-nazwa").value.trim()||"Wpis";
-  const e = { id:Date.now(), nazwa, kcal, typ:pending.typ };
-  S.currentDay.entries.push(e);
-  lastEntryId = e.id; pending = null;
-  save(); render();
+  if(!pending) return;
+  const e = { id:uid(), nazwa:String(pending.nazwa||"").trim()||"Wpis", kcal:Math.max(0,Math.round(num(pending.kcal))), typ:pending.typ };
+  if(pending.typ==="posiłek" && pending.b!=null){ e.b = pending.b; e.t = num(pending.t); e.w = num(pending.w); }
+  pending = null;
+  addEntry(e);
+  render(); window.scrollTo({top:0, behavior:"smooth"});
+}
+function quickAdd(i){
+  const q = quick[i]; if(!q) return;
+  const e = { id:uid(), nazwa:q.nazwa, kcal:q.kcal, typ:q.typ };
+  if(q.b!=null || q.t!=null || q.w!=null){ e.b = num(q.b); e.t = num(q.t); e.w = num(q.w); }
+  addEntry(e);
+  render();
 }
 function removeEntry(id){
-  S.currentDay.entries = S.currentDay.entries.filter(e=>e.id!==id);
+  const day = getDay(true);
+  day.entries = day.entries.filter(e=>e.id!==id);
   if(lastEntryId===id) lastEntryId=null;
-  save(); render();
+  if(openId===id) openId=null;
+  afterChange(day); render();
 }
 function saveEdit(id){
-  const v = Number($("edit-"+id).value);
-  if(!Number.isFinite(v)) return;
-  const e = S.currentDay.entries.find(e=>e.id===id);
-  if(e) e.kcal = v;
-  editId = null; save(); render();
+  const day = getDay(true);
+  const e = day.entries.find(e=>e.id===id);
+  const v = num($("edit-kcal").value);
+  if(e){
+    const stare = num(e.kcal);
+    const nazwa = $("edit-nazwa").value.trim();
+    if(nazwa) e.nazwa = nazwa;
+    e.kcal = Math.max(0, Math.round(v));
+    if(stare>0 && e.b!=null){ const f = e.kcal/stare; e.b = Math.round(num(e.b)*f); e.t = Math.round(num(e.t)*f); e.w = Math.round(num(e.w)*f); }
+    delete e.stary;
+  }
+  editId = null; afterChange(day); render();
 }
+function clearDay(){
+  const day = getDay(true);
+  if(!day.entries.length){ afterChange(day); return; }
+  if(!confirm(`Usunąć wszystkie wpisy z dnia ${niceDate(day.date)}?`)){ afterChange(day); return; }
+  day.entries = []; lastEntryId = null; pending = null;
+  afterChange(day); render();
+}
+
+/* ulubione i ostatnie */
+function sameItem(a,b){ return a.typ===b.typ && String(a.nazwa).trim().toLowerCase()===String(b.nazwa).trim().toLowerCase(); }
+function isFav(e){ return S.favorites.some(f=>sameItem(f,e)); }
+function toggleFav(id){
+  const e = getDay(false).entries.find(e=>e.id===id); if(!e) return;
+  if(isFav(e)) S.favorites = S.favorites.filter(f=>!sameItem(f,e));
+  else {
+    const f = { nazwa:e.nazwa, kcal:e.kcal, typ:e.typ };
+    if(e.b!=null){ f.b = e.b; f.t = e.t; f.w = e.w; }
+    S.favorites.push(f);
+  }
+  save(); render();
+}
+function quickList(){
+  const out = S.favorites.filter(f=>f.typ===typ).map(f=>({...f, fav:true}));
+  const seen = [...out];
+  const days = [S.currentDay, ...[...S.history].reverse().slice(0,30)];
+  let n = 0;
+  for(const d of days){
+    if(!Array.isArray(d.entries)) continue;
+    for(let i=d.entries.length-1;i>=0;i--){
+      const e = d.entries[i];
+      if(e.typ!==typ || e.stary || seen.some(x=>sameItem(x,e))) continue;
+      seen.push(e);
+      out.push({ nazwa:e.nazwa, kcal:e.kcal, typ:e.typ, b:e.b, t:e.t, w:e.w });
+      if(++n>=6) return out;
+    }
+  }
+  return out;
+}
+
+/* pomiary */
 function addMeasurement(){
-  const m = { date: todayStr() };
+  const date = todayStr();
+  let m = S.measurements.find(x=>x.date===date);
+  const nowy = !m;
+  if(nowy) m = { date };
   let any=false;
   ["waga","biodra","brzuch","biceps"].forEach(k=>{
-    const v = Number($("m-"+k).value);
-    if($("m-"+k).value!=="" && Number.isFinite(v)){ m[k]=v; any=true; }
+    const raw = $("m-"+k).value;
+    if(raw!=="" && Number.isFinite(parseFloat(raw))){ m[k]=num(raw); any=true; }
   });
   if(!any) return;
-  S.measurements.push(m);
+  if(nowy) S.measurements.push(m);
+  limitNote = null;
+  if(m.waga!=null){
+    S.profile.waga = m.waga;   /* limit i szacunki treningów liczą się od aktualnej wagi */
+    const q = suggestLimit(profNum(S.profile));
+    if(q && Math.abs(q - S.profile.limit) >= 50) limitNote = q;
+  }
   save(); render();
+}
+function applyLimitNote(){
+  if(!limitNote) return;
+  S.profile.limit = limitNote; limitNote = null;
+  save(); render();
+}
+
+/* ---------- kopia danych ---------- */
+async function exportData(){
+  const zKluczem = $("bk-key") && $("bk-key").checked;
+  const dane = JSON.parse(JSON.stringify(S));
+  if(!zKluczem) delete dane.apiKey;
+  const name = `kalorie-kopia-${todayStr()}.json`;
+  const txt = JSON.stringify({ app:"licznik-kalorii", format:2, wersja:APP_VER, data:new Date().toISOString(), dane }, null, 1);
+  const blob = new Blob([txt], { type:"application/json" });
+  let done = false;
+  const mobile = /iPhone|iPad|Android/i.test(navigator.userAgent) || navigator.maxTouchPoints>1;
+  if(mobile && navigator.canShare){
+    try{
+      const file = new File([blob], name, { type:"application/json" });
+      if(navigator.canShare({ files:[file] })){ await navigator.share({ files:[file], title:name }); done = true; }
+    }catch(e){ if(e && e.name==="AbortError") return; }
+  }
+  if(!done){
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(a.href), 5000);
+  }
+  S.lastBackup = todayStr(); save(); render();
+}
+function importData(ev){
+  const f = ev.target.files && ev.target.files[0];
+  if(!f) return;
+  const rd = new FileReader();
+  rd.onload = () => {
+    let n = null, kiedy = "";
+    try{
+      let o = JSON.parse(rd.result);
+      if(o && o.dane){ kiedy = String(o.data||"").slice(0,10); o = o.dane; }
+      n = normalize(o);
+    }catch{ n = null; }
+    if(!n){ alert("To nie jest plik kopii Licznika kalorii."); return; }
+    const opis = `dni w historii: ${n.history.length}, pomiary: ${n.measurements.length}${kiedy?`, kopia z ${kiedy}`:""}`;
+    if(S && S.profile && !confirm(`Zastąpić dane w tej aplikacji danymi z pliku (${opis})? Obecnych danych nie da się potem odzyskać.`)) return;
+    if(!n.apiKey && S && S.apiKey) n.apiKey = S.apiKey;
+    if(!n.lastBackup && kiedy) n.lastBackup = kiedy;
+    S = n; rollover(); save();
+    view = "dzisiaj"; dayView = null; pending = null; window._onb = null; window._edit = null; window._keyDraft = null;
+    render();
+    alert(`Wczytano dane: ${opis}.${n.apiKey?"":" Wklej jeszcze klucz API w Ustawieniach."}`);
+  };
+  rd.readAsText(f);
+  ev.target.value = "";
 }
 
 /* ---------- propozycje posiłków ---------- */
@@ -341,7 +724,7 @@ function proposalsPrompt(mode){
   const {netto} = sums(S.currentDay.entries);
   const zostalo = Math.max(0, p.limit - netto);
   const potrening = mode==="potreningowy";
-  return [{ text: `Zaproponuj dokładnie 3 różne posiłki dla osoby: ${p.plec}, ${p.wiek} lat, ${p.waga} kg, cel: redukcja wagi przy zachowaniu masy mięśniowej.
+  return [{ text: `Zaproponuj dokładnie 3 różne posiłki dla osoby: ${p.plec}, ${p.wiek} lat, ${currentWeight()} kg, cel: redukcja wagi przy zachowaniu masy mięśniowej.
 
 Kontekst: pora dnia: ${poraDnia()}. Pozostało dziś do limitu: ${zostalo} kcal — każda propozycja musi się mieścić w tym budżecie z zapasem na resztę dnia.
 ${potrening ? "SYTUACJA: posiłek POTRENINGOWY po siłowni — priorytetem jest białko: minimum 30-40 g pełnowartościowego białka w posiłku, dodaj też węglowodany na regenerację glikogenu." : "Osoba po 45. roku życia potrzebuje więcej białka: celuj w 25-35 g białka w posiłku."}
@@ -364,8 +747,8 @@ async function suggestMeals(mode){
     proposals = r.propozycje.slice(0,3).map(x=>({
       nazwa: String(x.nazwa||"Posiłek"),
       opis: String(x.opis||""),
-      kcal: Number(x.kcal)||0,
-      bialko: Number(x.bialko)||0
+      kcal: Math.round(num(x.kcal)),
+      bialko: Math.round(num(x.bialko))
     }));
   }catch(e){
     lastErr = "Nie udało się pobrać propozycji: "+(e.message||"błąd")+". Spróbuj ponownie za chwilę.";
@@ -375,53 +758,106 @@ async function suggestMeals(mode){
 function chooseProposal(i){
   const pr = proposals && proposals[i];
   if(!pr) return;
-  pending = { nazwa: pr.nazwa, kcal: pr.kcal, typ:"posiłek", pewnosc:"średnia",
-    skladniki: pr.opis ? [{nazwa: pr.opis, ilosc:"", kcal: pr.kcal}] : null };
+  showPending({ nazwa: pr.nazwa, kcal: pr.kcal, typ:"posiłek", pewnosc:"średnia", skladniki:[], info: pr.opis });
   proposals = null; render();
 }
 
 /* ---------- widoki ---------- */
 const METRICS = [["waga","Waga (kg)"],["biodra","Biodra (cm)"],["brzuch","Brzuch (cm)"],["biceps","Biceps (cm)"]];
 
-function receiptHTML(){
-  const {zjedzone,spalone,netto} = sums(S.currentDay.entries);
-  const limit = S.profile.limit;
-  const zostalo = limit-netto;
-  const last = S.currentDay.entries.find(e=>e.id===lastEntryId);
+function receiptHTML(day){
+  const s = sums(day.entries);
+  const limit = dayLimit(day);
+  const zostalo = limit - s.netto;
+  const pct = limit>0 ? Math.max(0, Math.min(100, Math.round(s.netto/limit*100))) : 0;
+  const last = day.entries.find(e=>e.id===lastEntryId);
+  const w = currentWeight();
+  const makro = s.b || s.t || s.w;
   return `<div class="card receipt">
-    ${last?`<div class="last">🟢 Wpis: ${esc(last.nazwa)} (${last.typ==="trening"?"−":"+"}${last.kcal} kcal)</div>`:""}
-    <div style="font-weight:700;margin-bottom:6px">📊 BIEŻĄCY BILANS (NETTO)</div>
-    <div class="rrow"><span>Zjedzone</span><span>${zjedzone} kcal</span></div>
-    <div class="rrow"><span>Spalone (ćwiczenia)</span><span>${spalone} kcal</span></div>
-    <div class="rrow"><span>Wynik netto</span><span>${netto} / ${limit} kcal</span></div>
+    ${last?`<div class="last"><span>🟢 Dodano: ${esc(last.nazwa)} (${last.typ==="trening"?"−":"+"}${last.kcal} kcal)</span><button class="small" onclick="removeEntry(${last.id})">Cofnij</button></div>`:""}
+    <div style="font-weight:700;margin-bottom:6px">📊 ${isToday()?"BIEŻĄCY BILANS (NETTO)":"BILANS DNIA "+niceDate(day.date).toUpperCase()}</div>
+    <div class="rrow"><span>Zjedzone</span><span>${s.zjedzone} kcal</span></div>
+    <div class="rrow"><span>Spalone (ćwiczenia)</span><span>${s.spalone} kcal</span></div>
+    <div class="rrow"><span>Wynik netto</span><span>${s.netto} / ${limit} kcal</span></div>
+    <div class="bar ${zostalo<0?"bad":""}"><div style="width:${pct}%"></div></div>
     <div class="sep">${zostalo<0
       ?`<div class="over">PRZEKROCZONO LIMIT o ${Math.abs(zostalo)} kcal</div>`
-      :`<div class="rrow b"><span>POZOSTAŁO DO LIMITU</span><span>${zostalo} kcal</span></div>`}</div>
+      :`<div class="rrow b"><span>POZOSTAŁO</span><span>${zostalo} kcal</span></div>`}</div>
+    ${makro?`<div class="sep" style="font-size:13px">
+      <div class="rrow"><span>Białko</span><span>${s.b} g${w?` (cel ok. ${Math.round(w*1.2)}–${Math.round(w*1.6)} g)`:""}</span></div>
+      <div class="rrow"><span>Tłuszcz · Węglowodany</span><span>${s.t} g · ${s.w} g</span></div>
+      ${s.bezMakro?`<div class="hint" style="font-family:system-ui,sans-serif">Bez ${s.bezMakro} ${s.bezMakro===1?"wpisu, który ma":"wpisów, które mają"} same kalorie.</div>`:""}
+    </div>`:""}
+  </div>`;
+}
+
+function pendingHTML(){
+  const p = pending;
+  const skl = p.skladniki||[];
+  return `<div class="card pend" id="pend">
+    <div class="lbl">Szacunek do akceptacji ${p.pewnosc==="niska"?'<span style="color:var(--amber)">(niska pewność, zgrubny szacunek)</span>':p.pewnosc==="średnia"&&skl.length?'<span>(sprawdź ilości)</span>':""}</div>
+    <input id="p-nazwa" value="${esc(p.nazwa)}" oninput="pending.nazwa=this.value" aria-label="Nazwa wpisu">
+    ${skl.length?`<div class="skl">
+      ${skl.map((s,i)=>`<div class="s">
+        <span class="n">${esc(s.nazwa)}<div class="hint" style="margin:0">${String(s.k).replace(".",",")} kcal / 100 g</div></span>
+        <input type="number" inputmode="decimal" value="${s.g}" oninput="pendG(${i},this.value)" aria-label="Gramy: ${esc(s.nazwa)}"><span>g</span>
+        <span class="k mono" id="p-skl-${i}">${sklKcal(s)} kcal</span>
+        <button onclick="pendDel(${i})" aria-label="Usuń składnik">×</button>
+      </div>`).join("")}
+    </div>`:""}
+    <div class="total">
+      <span style="flex:1;font-weight:700">Razem${p.typ==="trening"?" spalone":""}</span>
+      <input id="p-kcal" type="number" inputmode="numeric" value="${p.kcal}" oninput="pending.kcal=num(this.value)" aria-label="Kalorie razem">
+      <span class="lbl" style="margin:0">kcal</span>
+    </div>
+    ${p.typ==="posiłek"&&p.b!=null?`<div class="hint mono" id="p-makro" style="text-align:right">${makroTxt(p)}</div>`:""}
+    ${p.info?`<div class="hint">${esc(p.info)}</div>`:""}
+    ${skl.length?'<div class="hint">Zmień gramy, a kalorie przeliczą się same.</div>':""}
+    <div class="row" style="margin-top:12px">
+      <button class="primary" onclick="savePending()">Zapisz</button>
+      <button onclick="pending=null;render()" style="flex:0 0 auto">Anuluj</button>
+    </div>
+    ${p.dwuznaczne?`<button style="width:100%;margin-top:8px" onclick="askAIInstead()">${p.kcal} to ilość, nie kalorie: oszacuj z AI</button>`:""}
   </div>`;
 }
 
 function todayHTML(){
-  const typPosilek = !window._typTrening;
-  let h = receiptHTML();
+  const day = getDay(false);
+  const dzis = isToday();
+  const posilek = typ==="posiłek";
+  quick = quickList();
+  let h = `<div class="daynav">
+    <button onclick="goDay(-1)" aria-label="Poprzedni dzień">‹</button>
+    <div class="d">${dzis?"Dziś, ":""}${niceDate(day.date)}${dzis?"":` <button class="small" style="margin-left:6px" onclick="openDay(S.currentDay.date)">Wróć do dziś</button>`}</div>
+    <button onclick="goDay(1)" ${dzis?"disabled":""} aria-label="Następny dzień">›</button>
+  </div>`;
+  h += receiptHTML(day);
   h += `<div class="card">
     <div class="row" style="margin-bottom:10px">
-      <button id="t-posilek" class="${typPosilek?"primary":""}" onclick="window._typTrening=false;render()">🍽 Posiłek (+kcal)</button>
-      <button id="t-trening" class="${!typPosilek?"primary":""}" onclick="window._typTrening=true;render()">🏃 Trening (−kcal)</button>
+      <button class="${posilek?"primary":""}" onclick="typ='posiłek';render()">🍽 Posiłek</button>
+      <button class="${!posilek?"primary":""}" onclick="typ='trening';render()">🏃 Trening</button>
     </div>
-    <textarea id="inp" placeholder='${typPosilek?"np. &quot;4 gofry z bitą śmietaną&quot; albo &quot;napój białkowy 150&quot;":"np. &quot;rower 45 min&quot; albo &quot;trening 700&quot;"}'>${esc(window._draft||"")}</textarea>
-    <div class="row" style="margin-top:10px">
-      <button class="primary" onclick="estimate()" ${busy?"disabled":""}>${busy?"Szacuję…":"Dodaj wpis"}</button>
-      ${typPosilek?`<button onclick="document.getElementById('photo').click()" ${busy?"disabled":""} style="flex:0 0 auto">📷 Zdjęcie</button>`:""}
+    <textarea id="inp" oninput="draft=this.value" placeholder='${posilek?"np. „2 jajka sadzone, 2 kromki chleba z masłem” albo „obiad 650 kcal”":"np. „rower 45 min” albo „trening 700 kcal”"}'>${esc(draft)}</textarea>
+    <button class="primary" style="width:100%;margin-top:10px" onclick="estimate()" ${busy?"disabled":""}>${busy?"Szacuję…":"Dodaj wpis"}</button>
+    ${posilek?`<div class="row" style="margin-top:8px">
+      <button onclick="document.getElementById('photo').click()" ${busy?"disabled":""}>📷 Zdjęcie</button>
+      <button onclick="document.getElementById('photo-label').click()" ${busy?"disabled":""}>🏷 Etykieta</button>
     </div>
-    <input type="file" id="photo" accept="image/*" style="display:none" onchange="onPhoto(event)">
-    <div class="hint">Wskazówka: wpis zakończony liczbą (np. „obiad 650") zapisuje się bez pytania AI.</div>
+    <input type="file" id="photo" accept="image/*" style="display:none" onchange="onPhoto(event,'posilek')">
+    <input type="file" id="photo-label" accept="image/*" style="display:none" onchange="onPhoto(event,'etykieta')">`:""}
+    ${quick.length?`<div class="chips">${quick.map((q,i)=>`<button class="chip" onclick="quickAdd(${i})">${q.fav?"★ ":""}${esc(q.nazwa)} <b>${q.typ==="trening"?"−":"+"}${q.kcal}</b></button>`).join("")}</div>`:""}
+    <div class="hint">${posilek
+      ?"Podaj ilości, a wynik będzie dokładniejszy. Wpis z „kcal” na końcu nie pyta AI. Etykieta: zdjęcie tabeli z opakowania, w polu możesz dopisać, ile zjadłeś."
+      :"Podaj czas albo dystans. Z zegarka wpisuj kalorie aktywne, np. „bieg 420 kcal”."}</div>
     ${lastErr?`<div class="err">${esc(lastErr)}</div>`:""}
   </div>`;
-  h += `<div class="card">
+  if(pending) h += pendingHTML();
+  if(dzis){
+    h += `<div class="card">
     <div style="font-weight:700;margin-bottom:8px">💡 Nie wiesz, co zjeść?</div>
     <div class="row">
       <button onclick="suggestMeals('zwykly')" ${propBusy?"disabled":""}>${propBusy&&propMode==='zwykly'?"Szukam…":"🍳 3 propozycje"}</button>
-      <button onclick="suggestMeals('potreningowy')" ${propBusy?"disabled":""}>${propBusy&&propMode==='potreningowy'?"Szukam…":"💪 Po treningu (białko)"}</button>
+      <button onclick="suggestMeals('potreningowy')" ${propBusy?"disabled":""}>${propBusy&&propMode==='potreningowy'?"Szukam…":"💪 Po treningu"}</button>
     </div>
     ${proposals?`<div style="margin-top:12px">${proposals.map((pr,i)=>`
       <div style="padding:10px 0;border-top:1px solid var(--line)">
@@ -438,37 +874,36 @@ function todayHTML(){
       </div>
     </div>`:""}
   </div>`;
-  if(pending){
-    h += `<div class="card" style="border-color:var(--green)">
-      <div class="lbl">Szacunek do akceptacji ${pending.pewnosc==="niska"?'<span style="color:var(--amber)">(niska pewność — zgrubny szacunek)</span>':""}</div>
-      <div class="row" style="align-items:center">
-        <input id="p-nazwa" value="${esc(pending.nazwa)}" style="flex:2">
-        <input id="p-kcal" type="number" value="${pending.kcal}" style="flex:0 0 100px">
-        <span class="lbl" style="margin:0">kcal</span>
-      </div>
-      ${Array.isArray(pending.skladniki)&&pending.skladniki.length?`<div class="skl">${pending.skladniki.map(s=>`<div><span>${esc(s.nazwa)}${s.ilosc?` (${esc(s.ilosc)})`:""}</span><span>${s.kcal} kcal</span></div>`).join("")}</div>`:""}
-      <div class="row" style="margin-top:10px">
-        <button class="primary" onclick="savePending()">Zapisz</button>
-        <button onclick="pending=null;render()" style="flex:0 0 auto">Anuluj</button>
-      </div>
-    </div>`;
   }
   h += `<div class="card">
-    <div style="font-weight:700;margin-bottom:8px">Wpisy — ${S.currentDay.date}</div>
-    ${S.currentDay.entries.length===0?'<div class="hint" style="font-size:14px">Brak wpisów. Dodaj pierwszy posiłek albo trening.</div>':""}
-    ${S.currentDay.entries.map(e=>`<div class="entry">
-      <span class="name">${e.typ==="trening"?"🏃":"🍽"} ${esc(e.nazwa)}</span>
-      ${editId===e.id
-        ?`<input id="edit-${e.id}" type="number" value="${e.kcal}" style="width:90px;padding:6px 8px"><button class="primary small" onclick="saveEdit(${e.id})">OK</button>`
-        :`<span class="mono" style="color:${e.typ==="trening"?"var(--green)":"inherit"}">${e.typ==="trening"?"−":"+"}${e.kcal} kcal</span>
-          <button class="small" onclick="editId=${e.id};render()">edytuj</button>
-          <button class="small danger" onclick="removeEntry(${e.id})">usuń</button>`}
-    </div>`).join("")}
-    <div class="row" style="margin-top:14px">
-      <button class="primary" onclick="closeDay(true);render()">Nowy dzień (zapisz do historii)</button>
-      <button class="danger" style="flex:0 0 auto" onclick="if(confirm('Wyzerować bieżący dzień bez zapisu?')){closeDay(false);render()}">Reset</button>
-    </div>
+    <div style="font-weight:700;margin-bottom:8px">Wpisy, ${niceDate(day.date)}</div>
+    ${day.entries.length===0?'<div class="hint" style="font-size:14px">Brak wpisów. Dodaj pierwszy posiłek albo trening.</div>':""}
+    ${day.entries.map(e=>{
+      if(editId===e.id) return `<div class="entry" style="cursor:default;flex-wrap:wrap">
+        <input id="edit-nazwa" value="${esc(e.nazwa)}" style="flex:1 1 100%" aria-label="Nazwa">
+        <input id="edit-kcal" type="number" inputmode="numeric" value="${e.kcal}" style="flex:1" aria-label="Kalorie">
+        <button class="primary" onclick="saveEdit(${e.id})">OK</button>
+        <button onclick="editId=null;render()">Anuluj</button>
+      </div>`;
+      const mk = makroTxt(e);
+      return `<div class="entry" onclick="openId=${openId===e.id?"null":e.id};render()">
+        <span class="name">${e.typ==="trening"?"🏃":"🍽"} ${esc(e.nazwa)}${isFav(e)?" ★":""}${mk?`<div class="sub mono">${mk}</div>`:""}</span>
+        <span class="mono" style="white-space:nowrap;color:${e.typ==="trening"?"var(--green)":"inherit"}">${e.typ==="trening"?"−":"+"}${e.kcal} kcal</span>
+      </div>
+      ${openId===e.id?`<div class="acts">
+        ${e.stary?"":`<button class="small" onclick="toggleFav(${e.id})">${isFav(e)?"★ Usuń z ulubionych":"☆ Do ulubionych"}</button>`}
+        <button class="small" onclick="editId=${e.id};render()">Edytuj</button>
+        <button class="small danger" onclick="removeEntry(${e.id})">Usuń</button>
+      </div>`:""}`;
+    }).join("")}
+    ${day.entries.length?`<div class="hint">Dotknij wpisu, żeby go poprawić, usunąć albo dodać do ulubionych.</div>
+    <button class="small danger" style="margin-top:12px" onclick="clearDay()">Wyczyść ten dzień</button>`:""}
+    ${dzis?'<div class="hint">Dzień zamyka się sam o północy i trafia do Historii. Wczorajszy wpis dodasz strzałką ‹ u góry.</div>':""}
   </div>`;
+  if(dzis && S.history.length>=3 && (!S.lastBackup || daysBetween(S.lastBackup, todayStr())>30)){
+    h += `<div class="card info" style="font-size:14px">Dane są tylko w tym telefonie. Ostatnia kopia: <b>${S.lastBackup||"nigdy"}</b>.
+      <button class="small" style="margin-top:8px;display:block" onclick="view='ustawienia';render();window.scrollTo(0,document.body.scrollHeight)">Zrób kopię danych</button></div>`;
+  }
   return h;
 }
 
@@ -480,11 +915,15 @@ function measurementsHTML(){
   let h = `<div class="card">
     <div style="font-weight:700;margin-bottom:10px">Nowy pomiar (${todayStr()})</div>
     <div class="grid2">
-      ${METRICS.map(([k,l])=>`<label><div class="lbl">${l}</div><input id="m-${k}" type="number"></label>`).join("")}
+      ${METRICS.map(([k,l])=>`<label><div class="lbl">${l}</div><input id="m-${k}" type="number" inputmode="decimal" step="0.1"></label>`).join("")}
     </div>
     <button class="primary" style="width:100%" onclick="addMeasurement()">Zapisz pomiar</button>
-    <div class="hint">Sugerowana częstotliwość: raz w tygodniu.</div>
+    <div class="hint">Sugerowana częstotliwość: raz w tygodniu. Nowa waga od razu trafia do profilu.</div>
   </div>`;
+  if(limitNote){
+    h += `<div class="card info" style="font-size:14px">Przy wadze ${String(S.profile.waga).replace(".",",")} kg propozycja limitu to <b>${limitNote} kcal</b>. Teraz masz ${S.profile.limit} kcal.
+      <div class="row" style="margin-top:10px"><button class="primary small" onclick="applyLimitNote()">Ustaw ${limitNote} kcal</button><button class="small" onclick="limitNote=null;render()">Zostaw ${S.profile.limit}</button></div></div>`;
+  }
   if(last){
     h += `<div class="card soft"><div style="font-weight:700;margin-bottom:6px">Ostatni pomiar: ${last.date}</div>`;
     METRICS.forEach(([k,l])=>{
@@ -507,6 +946,7 @@ function measurementsHTML(){
       ${[...METRICS,["bmi","BMI"]].map(([k,l])=>`<button class="small ${metric===k?"primary":""}" style="flex:0 0 auto" onclick="metric='${k}';render()">${l}</button>`).join("")}
     </div>
     <div class="chartbox"><canvas id="chart"></canvas></div>
+    ${typeof Chart==="undefined"?'<div class="hint">Wykres pojawi się po pierwszym uruchomieniu z internetem.</div>':""}
   </div>`;
   if(list.length){
     h += `<div class="card"><div style="font-weight:700;margin-bottom:8px">Wszystkie pomiary</div>
@@ -532,75 +972,88 @@ function drawChart(){
 function historyHTML(){
   const hist = [...S.history].sort((a,b)=>a.date<b.date?1:-1);
   const last7 = hist.slice(0,7);
-  const avg = last7.length ? Math.round(last7.reduce((a,d)=>a+d.netto,0)/last7.length) : null;
+  const avg = last7.length ? Math.round(last7.reduce((a,d)=>a+num(d.netto),0)/last7.length) : null;
   const limit = S.profile.limit;
   let h = `<div class="card ${avg!=null&&avg>limit?"warn":"soft"}">
     <div style="font-weight:700;margin-bottom:4px">Tydzień</div>
     ${avg!=null
       ?`<div style="font-size:14px">Średnie netto z ostatnich ${last7.length} dni: <b class="mono">${avg} kcal</b> przy limicie ${limit} kcal (${avg<=limit?`${limit-avg} kcal zapasu`:`${avg-limit} kcal ponad limit`}).</div>`
-      :'<div class="hint" style="font-size:14px">Zamknij pierwszy dzień, a pojawi się tu widok tygodniowy.</div>'}
+      :'<div class="hint" style="font-size:14px">Po pierwszym zakończonym dniu pojawi się tu widok tygodniowy.</div>'}
   </div>
-  <div class="card"><div style="font-weight:700;margin-bottom:8px">Zamknięte dni</div>
-  ${hist.length===0?'<div class="hint" style="font-size:14px">Historia jest pusta.</div>':""}
-  ${hist.map(d=>{ const ok=d.netto<=d.limit; return `<div class="entry">
-    <span style="width:86px">${d.date}</span>
-    <span class="mono" style="flex:1">${d.zjedzone} − ${d.spalone} = <b>${d.netto}</b> / ${d.limit}</span>
-    <span class="pill ${ok?"ok":"bad"}">${ok?"w limicie":"+"+(d.netto-d.limit)}</span>
+  <div class="card"><div style="font-weight:700;margin-bottom:8px">Zakończone dni</div>
+  ${hist.length===0?'<div class="hint" style="font-size:14px">Historia jest pusta.</div>':'<div class="hint" style="margin:0 0 6px">Dotknij dnia, żeby zobaczyć i poprawić wpisy.</div>'}
+  ${hist.map(d=>{ const lim = num(d.limit)||limit; const ok = d.netto<=lim; return `<div class="entry" onclick="openDay('${esc(d.date)}')">
+    <span style="flex:0 0 74px">${niceDate(d.date)}</span>
+    <span class="mono" style="flex:1;font-size:13px">${d.zjedzone} − ${d.spalone} = <b>${d.netto}</b> / ${lim}</span>
+    <span class="pill ${ok?"ok":"bad"}">${ok?"w limicie":"+"+(d.netto-lim)}</span>
   </div>`;}).join("")}</div>`;
   return h;
 }
 
+function bmiBoxHTML(p){
+  const b = bmi(num(p.waga),num(p.wzrost));
+  if(!(b>0)) return "";
+  const [lo,hi] = normRange(num(p.wzrost));
+  return `<div class="card soft" style="font-size:14px">Twoje BMI: <b>${b.toFixed(1)}</b> (${bmiLabel(b)}).<br>Dla Twojego wzrostu waga w normie to <b>${lo}–${hi} kg</b>.</div>`;
+}
+function limitLblTxt(p){
+  const i = suggestInfo(profNum(p));
+  if(!i) return "Dzienny limit kaloryczny";
+  return `Dzienny limit kaloryczny (propozycja: ${i.limit} kcal, Mifflin-St Jeor${i.odProgu?`, nie mniej niż ${i.prog} kcal`:i.deficyt?` z deficytem ok. ${i.deficyt} kcal`:""})`;
+}
 function profileFormHTML(mode){
   const p = mode==="edit"
     ? (window._edit || (window._edit = {...S.profile}))
     : (window._onb || (window._onb = {plec:"mężczyzna",aktywnosc:1.2}));
-  const b = bmi(Number(p.waga),Number(p.wzrost));
-  const [lo,hi] = p.wzrost ? normRange(Number(p.wzrost)) : [0,0];
-  const sug = suggestLimit({...p, waga:Number(p.waga), wzrost:Number(p.wzrost), wiek:Number(p.wiek), wagaDocelowa:Number(p.wagaDocelowa)});
+  const m = window._onbM || (window._onbM = {});
+  const sug = suggestLimit(profNum(p));
+  const fld = (k,l,im) => `<label><div class="lbl">${l}</div><input type="number" inputmode="${im}" step="any" value="${esc(p[k]??"")}" oninput="setProf('${k}',this.value,'${mode}')"></label>`;
   return `
-    <label><div class="lbl">Płeć</div><div class="row">
+    <div class="field"><div class="lbl">Płeć</div><div class="row">
       ${["mężczyzna","kobieta"].map(g=>`<button class="${p.plec===g?"primary":""}" onclick="setProf('plec','${g}','${mode}')">${g}</button>`).join("")}
-    </div></label>
+    </div></div>
     <div class="grid3">
-      <label><div class="lbl">Wzrost (cm)</div><input type="number" value="${p.wzrost??""}" onchange="setProf('wzrost',this.value,'${mode}')"></label>
-      <label><div class="lbl">Waga (kg)</div><input type="number" value="${p.waga??""}" onchange="setProf('waga',this.value,'${mode}')"></label>
-      <label><div class="lbl">Wiek</div><input type="number" value="${p.wiek??""}" onchange="setProf('wiek',this.value,'${mode}')"></label>
+      ${fld("wzrost","Wzrost (cm)","numeric")}
+      ${fld("waga","Waga (kg)","decimal")}
+      ${fld("wiek","Wiek","numeric")}
     </div>
-    ${b>0?`<div class="card soft" style="font-size:14px">Twoje BMI: <b>${b.toFixed(1)}</b> (${bmiLabel(b)}).<br>Dla Twojego wzrostu waga w normie to <b>${lo}–${hi} kg</b>.</div>`:""}
-    <label><div class="lbl">Waga docelowa (kg)</div><input type="number" value="${p.wagaDocelowa??""}" onchange="setProf('wagaDocelowa',this.value,'${mode}')"></label>
-    <label><div class="lbl">Poziom aktywności (bez treningów — te logujesz w aplikacji)</div>
+    <div id="bmi-box">${bmiBoxHTML(p)}</div>
+    ${fld("wagaDocelowa","Waga docelowa (kg)","decimal")}
+    <label><div class="lbl">Poziom aktywności (bez treningów, bo te zapisujesz w aplikacji)</div>
       <select onchange="setProf('aktywnosc',this.value,'${mode}')">
-        <option value="1.2" ${p.aktywnosc==1.2?"selected":""}>siedzący — loguję treningi w aplikacji (zalecane)</option>
+        <option value="1.2" ${p.aktywnosc==1.2?"selected":""}>siedzący, treningi zapisuję w aplikacji (zalecane)</option>
         <option value="1.375" ${p.aktywnosc==1.375?"selected":""}>lekki (1–3 treningi/tydz. wliczone w limit)</option>
         <option value="1.55" ${p.aktywnosc==1.55?"selected":""}>umiarkowany (3–5 wliczone w limit)</option>
         <option value="1.725" ${p.aktywnosc==1.725?"selected":""}>wysoki (6–7 wliczone w limit)</option>
       </select>
-      <div class="hint">Poziom wyższy niż „siedzący" wlicza treningi w limit. Logując je dodatkowo jako wpisy, policzysz je podwójnie.</div>
+      <div class="hint">Poziom wyższy niż „siedzący” wlicza treningi w limit. Jeśli zapiszesz je też jako wpisy, policzysz je podwójnie.</div>
     </label>
     ${mode!=="edit"?`<div class="lbl">Pomiary startowe (cm)</div><div class="grid3">
-      <label><div class="lbl">Biodra</div><input type="number" id="onb-biodra"></label>
-      <label><div class="lbl">Brzuch (pas)</div><input type="number" id="onb-brzuch"></label>
-      <label><div class="lbl">Biceps</div><input type="number" id="onb-biceps"></label>
+      ${[["biodra","Biodra"],["brzuch","Brzuch (pas)"],["biceps","Biceps"]].map(([k,l])=>`<label><div class="lbl">${l}</div><input type="number" inputmode="decimal" step="any" id="onb-${k}" value="${esc(m[k]??"")}" oninput="window._onbM.${k}=this.value"></label>`).join("")}
     </div>`:""}
-    <label><div class="lbl">Dzienny limit kaloryczny${sug?` (propozycja: ${sug} kcal — Mifflin-St Jeor${Number(p.wagaDocelowa)<Number(p.waga)?" z deficytem ~400 kcal":""})`:""}</div>
-      <input type="number" id="prof-limit" value="${window._limitDraft ?? p.limit ?? sug ?? ""}" oninput="window._limitTouched=true;window._limitDraft=this.value"></label>
-    ${mode==="edit"?'<div class="hint" style="margin-bottom:12px">Zmiana limitu działa od bieżącego dnia. Historia zostaje bez zmian.</div>':""}
+    <label><div class="lbl" id="limit-lbl">${limitLblTxt(p)}</div>
+      <input type="number" inputmode="numeric" id="prof-limit" value="${esc(window._limitDraft ?? p.limit ?? sug ?? "")}" oninput="window._limitTouched=true;window._limitDraft=this.value"></label>
+    ${mode==="edit"?'<div class="hint" style="margin:-8px 0 12px">Zmiana limitu działa od bieżącego dnia. Historia zostaje bez zmian.</div>':""}
     <label><div class="lbl">Klucz API Gemini (aistudio.google.com → Get API key)</div>
-      <input type="password" id="prof-key" value="${esc(S&&S.apiKey||"")}" placeholder="AIza..."></label>
+      <input type="password" id="prof-key" value="${esc(window._keyDraft ?? (S&&S.apiKey) ?? "")}" oninput="window._keyDraft=this.value" placeholder="AIza..." autocomplete="off"></label>
     <button class="primary" style="width:100%" onclick="saveProfile('${mode}')">${mode==="edit"?"Zapisz zmiany":"Zaczynamy"}</button>`;
 }
+/* Pola profilu nie przerysowują ekranu, żeby klawiatura w telefonie nie chowała się po każdej cyfrze. */
 function setProf(k,v,mode){
   const t = mode==="edit" ? window._edit : window._onb;
-  t[k] = (k==="plec") ? v : (v===""?"":Number(v));
+  t[k] = (k==="plec") ? v : (v===""?"":num(v));
   if(!window._limitTouched){
-    const q = suggestLimit({...t, waga:Number(t.waga), wzrost:Number(t.wzrost), wiek:Number(t.wiek), wagaDocelowa:Number(t.wagaDocelowa)});
+    const q = suggestLimit(profNum(t));
     if(q) window._limitDraft = q;
   }
-  render();
+  if(k==="plec"){ render(); return; }
+  if($("bmi-box")) $("bmi-box").innerHTML = bmiBoxHTML(t);
+  if($("limit-lbl")) $("limit-lbl").textContent = limitLblTxt(t);
+  if(!window._limitTouched && window._limitDraft!=null && $("prof-limit")) $("prof-limit").value = window._limitDraft;
 }
 function saveProfile(mode){
   const t = mode==="edit" ? window._edit : window._onb;
-  const limit = Number($("prof-limit").value);
+  const limit = num($("prof-limit").value);
   const key = $("prof-key").value.trim();
   if(!t.wzrost||!t.waga||!t.wiek||!limit){ alert("Uzupełnij wzrost, wagę, wiek i limit."); return; }
   if(mode==="edit"){
@@ -608,53 +1061,80 @@ function saveProfile(mode){
     S.apiKey = key;
     window._edit = null;
   } else {
-    const m = { date: todayStr(), waga:Number(t.waga) };
-    ["biodra","brzuch","biceps"].forEach(k=>{
-      const v = Number($("onb-"+k).value);
-      if($("onb-"+k).value!=="" && Number.isFinite(v)) m[k]=v;
-    });
-    S = { profile:{...t, limit}, apiKey:key, currentDay:emptyDay(), history:[], measurements:[m] };
-    window._onb = null;
+    const m = { date: todayStr(), waga:num(t.waga) };
+    const mm = window._onbM || {};
+    ["biodra","brzuch","biceps"].forEach(k=>{ if(mm[k]!=null && mm[k]!=="" && Number.isFinite(parseFloat(mm[k]))) m[k]=num(mm[k]); });
+    S = { profile:{...t, limit}, apiKey:key, currentDay:emptyDay(), history:[], measurements:[m], favorites:[] };
+    window._onb = null; window._onbM = null;
   }
-  window._limitDraft = null; window._limitTouched = false;
-  save(); view="dzisiaj"; render();
+  window._limitDraft = null; window._limitTouched = false; window._keyDraft = null;
+  save(); view="dzisiaj"; render(); window.scrollTo(0,0);
+}
+function backupHTML(){
+  return `<div class="card">
+    <div style="font-weight:700;margin-bottom:6px">Kopia danych</div>
+    <div style="font-size:14px">Wszystkie dane są tylko w tym telefonie. Ostatnia kopia: <b>${S.lastBackup||"nigdy"}</b>.</div>
+    <label style="display:flex;align-items:center;gap:8px;margin:12px 0;font-size:14px"><input type="checkbox" id="bk-key"> Dołącz klucz API (plik trzymaj wtedy tylko u siebie)</label>
+    <div class="row">
+      <button class="primary" onclick="exportData()">Zapisz kopię</button>
+      <button onclick="document.getElementById('bk-file').click()">Wczytaj kopię</button>
+    </div>
+    <input type="file" id="bk-file" style="display:none" onchange="importData(event)">
+    <div class="hint">Kopia to jeden plik z całą historią, pomiarami i ulubionymi. Wczytanie zastępuje dane w aplikacji.</div>
+    <div class="hint">Licznik kalorii ${APP_VER} (${APP_DATE})</div>
+  </div>`;
 }
 
 /* ---------- render ---------- */
 function render(){
   const app = $("app");
-  const inp = $("inp"); if(inp) window._draft = inp.value;
   if(!S || !S.profile){
     app.innerHTML = `<h1 style="margin-bottom:2px">Licznik kalorii</h1>
       <p class="hint" style="font-size:14px;margin-top:0">Kilka pytań na start. Wszystko zmienisz później w ustawieniach.</p>
-      <div class="card">${profileFormHTML("onboarding")}</div>`;
+      <div class="card">${profileFormHTML("onboarding")}</div>
+      <div class="card"><div style="font-size:14px;margin-bottom:10px">Masz kopię danych z innego telefonu albo przeglądarki?</div>
+        <button style="width:100%" onclick="document.getElementById('bk-file').click()">Wczytaj kopię danych</button>
+        <input type="file" id="bk-file" style="display:none" onchange="importData(event)"></div>`;
     return;
   }
-  const tabs = [["dzisiaj","Dzisiaj"],["pomiary","Pomiary"],["historia","Historia"],["ustawienia","Ustawienia"]];
-  if(view!=="ustawienia"){ window._edit=null; window._limitDraft=null; window._limitTouched=false; }
+  rollover();
+  const tabs = [["dzisiaj","Dzisiaj","🍽"],["pomiary","Pomiary","📏"],["historia","Historia","📅"],["ustawienia","Ustawienia","⚙️"]];
+  if(view!=="ustawienia"){ window._edit=null; window._limitDraft=null; window._limitTouched=false; window._keyDraft=null; }
   let body = "";
   if(view==="dzisiaj") body = todayHTML();
   else if(view==="pomiary") body = measurementsHTML();
   else if(view==="historia") body = historyHTML();
-  else body = `<div class="card"><div style="font-weight:700;margin-bottom:12px">Edycja profilu</div>${profileFormHTML("edit")}</div>`;
+  else body = `<div class="card"><div style="font-weight:700;margin-bottom:12px">Profil</div>${profileFormHTML("edit")}</div>${backupHTML()}`;
   app.innerHTML = `
     <div class="header"><h1>Licznik kalorii</h1><span class="limit-badge">limit ${S.profile.limit} kcal</span></div>
-    <div class="tabs">${tabs.map(([k,l])=>`<button class="${view===k?"primary":""}" style="flex:1;padding:8px 4px;font-size:13px" onclick="view='${k}';render()">${l}</button>`).join("")}</div>
-    ${body}`;
+    ${body}
+    <div class="nav"><div class="nav-in">${tabs.map(([k,l,i])=>`<button class="${view===k?"on":""}" onclick="goTab('${k}')"><span class="ico">${i}</span>${l}</button>`).join("")}</div></div>`;
   if(view==="pomiary") drawChart();
-  const inp2 = $("inp"); if(inp2 && window._draft) inp2.value = window._draft;
+  if(scrollPend){
+    scrollPend = false;
+    const el = $("pend");
+    if(el) el.scrollIntoView({ block:"center", behavior:"smooth" });
+  }
+}
+function goTab(k){
+  if(k==="dzisiaj" && view==="dzisiaj") dayView = null;
+  if(k!=="dzisiaj") dayView = null;
+  view = k; openId = null; editId = null;
+  render(); window.scrollTo(0,0);
 }
 
 /* ---------- start ---------- */
 (function init(){
   S = load();
-  if(S && S.currentDay && S.currentDay.date !== todayStr()){
-    const d = S.currentDay;
-    if(d.entries.length>0) S.history.push({ date:d.date, ...sums(d.entries), limit:S.profile.limit });
-    S.currentDay = emptyDay();
-    save();
-  }
+  if(S){ rollover(); save(); }
   render();
+  /* telefon trzyma aplikację w tle: po powrocie sprawdzamy, czy nie zmieniła się data */
+  document.addEventListener("visibilitychange", ()=>{ if(!document.hidden && S && rollover()) render(); });
+  window.addEventListener("load", ()=>{ if(view==="pomiary" && S && S.profile) drawChart(); });
+  const lokalnie = location.hostname==="localhost" || location.hostname==="127.0.0.1";
+  if("serviceWorker" in navigator && (location.protocol==="https:" || lokalnie)){
+    navigator.serviceWorker.register("./sw.js").catch(()=>{});
+  }
 })();
 </script>
 </body>
