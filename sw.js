@@ -2,7 +2,7 @@
    Pliki aplikacji: najpierw sieć (żeby nowa wersja wchodziła od razu), a gdy sieci nie ma
    albo odpowiada dłużej niż 3 s, kopia z pamięci. Biblioteka wykresów: najpierw pamięć.
    Zapytań do Gemini (POST) ten plik nie dotyka. */
-const CACHE = "kalorie-v4";
+const CACHE = "kalorie-v5";
 const PLIKI = [
   "./", "./index.html", "./manifest.webmanifest",
   "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png",

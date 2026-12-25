@@ -112,7 +112,7 @@ input.masked{-webkit-text-security:disc;text-security:disc}
          measurements:[{date,waga,...}], favorites:[{nazwa,kcal,typ,b,t,w}], lastBackup }
    Wpis: { id, nazwa, kcal, typ:"posiłek"|"trening", b?, t?, w? }  (b, t, w = białko, tłuszcz, węglowodany w g)
    ============================================================ */
-const APP_VER = "2.2";
+const APP_VER = "2.3";
 const APP_DATE = "25.12.2026";
 const KEY = "kcal-app-v1";
 const $ = (id) => document.getElementById(id);
@@ -1202,7 +1202,7 @@ function render(){
   else if(view==="historia") body = historyHTML();
   else body = `<div class="card"><div style="font-weight:700;margin-bottom:12px">Profil</div>${profileFormHTML("edit")}</div>${backupHTML()}`;
   app.innerHTML = `
-    <div class="header"><h1>Licznik kalorii</h1><span class="limit-badge">limit ${S.profile.limit} kcal</span></div>
+    <div class="header"><h1>Licznik kalorii <span style="font-size:12px;font-weight:400;opacity:.55">${APP_VER}</span></h1><span class="limit-badge">limit ${S.profile.limit} kcal</span></div>
     ${body}
     <div class="nav"><div class="nav-in">${tabs.map(([k,l,i])=>`<button class="${view===k?"on":""}" onclick="goTab('${k}')"><span class="ico">${i}</span>${l}</button>`).join("")}</div></div>`;
   if(view==="pomiary") drawChart();
