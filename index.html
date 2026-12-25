@@ -112,7 +112,7 @@ input.masked{-webkit-text-security:disc;text-security:disc}
          measurements:[{date,waga,...}], favorites:[{nazwa,kcal,typ,b,t,w}], lastBackup }
    Wpis: { id, nazwa, kcal, typ:"posiłek"|"trening", b?, t?, w? }  (b, t, w = białko, tłuszcz, węglowodany w g)
    ============================================================ */
-const APP_VER = "2.1";
+const APP_VER = "2.2";
 const APP_DATE = "25.12.2026";
 const KEY = "kcal-app-v1";
 const $ = (id) => document.getElementById(id);
@@ -334,6 +334,45 @@ ${MEAL_JSON}`;
 const GEMINI_MODEL = "gemini-flash-lite-latest";
 const GEMINI_FALLBACK = "gemini-flash-latest";
 
+/* Dwóch dostawców AI. Klucz zaczynający się od „sk-ant-” to Claude (Anthropic), każdy inny to Gemini. */
+const CLAUDE_MODEL = "claude-haiku-5-5";
+const isClaudeKey = (k) => /^sk-ant-/i.test(cleanKey(k));
+function claudeErrTxt(msg, status){
+  if(status===401 || /invalid x-api-key|authentication_error/i.test(msg)) return "Anthropic odrzuca klucz Claude jako nieprawidłowy. Skopiuj go jeszcze raz z console.anthropic.com (Ustawienia → „Sprawdź klucz”)";
+  if(/credit balance/i.test(msg)) return "Klucz Claude działa, ale na koncie Anthropic nie ma środków. Doładuj je na console.anthropic.com (Billing)";
+  if(status===403) return "Ten klucz Claude nie ma dostępu do modelu albo do zapytań z przeglądarki (403): "+msg;
+  return (msg||"Błąd API")+" [HTTP "+status+"]";
+}
+/* Zapytanie do Claude prosto z przeglądarki. Części w formacie Gemini zamieniamy na bloki Claude, zdjęcie przed tekstem. */
+async function claudeRequest(parts){
+  const imgs = parts.filter(p=>p.inlineData).map(p=>({ type:"image", source:{ type:"base64", media_type:p.inlineData.mimeType, data:p.inlineData.data } }));
+  const txt = parts.filter(p=>p.text).map(p=>({ type:"text", text:p.text+"\n\nOdpowiedz wyłącznie obiektem JSON, bez żadnego tekstu przed nim i po nim." }));
+  const res = await fetch("https://api.anthropic.com/v1/messages", {
+    method:"POST",
+    headers:{
+      "Content-Type":"application/json",
+      "x-api-key": cleanKey(S.apiKey),
+      "anthropic-version":"2026-10-21",
+      "anthropic-dangerous-direct-browser-access":"true"  // zgoda na zapytanie z przeglądarki; klucz jest tylko w tym telefonie
+    },
+    body: JSON.stringify({
+      model: CLAUDE_MODEL, max_tokens: 16000,
+      output_config:{ effort:"low" },
+      messages:[{ role:"user", content:[...imgs, ...txt] }]
+    })
+  });
+  const data = await res.json().catch(()=>({}));
+  if(!res.ok || data.type==="error"){
+    const err = new Error(claudeErrTxt((data.error&&data.error.message)||"", res.status));
+    err.status = res.status; throw err;
+  }
+  if(data.stop_reason==="refusal") throw new Error("Model odmówił odpowiedzi na to zapytanie");
+  if(data.stop_reason==="max_tokens") throw new Error("Odpowiedź modelu została ucięta");
+  const out = (data.content||[]).filter(b=>b.type==="text").map(b=>b.text).join("");
+  if(!out) throw new Error("Pusta odpowiedź od modelu");
+  return out;
+}
+
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
 async function geminiRequest(model, parts, temperature){
@@ -351,7 +390,8 @@ async function geminiRequest(model, parts, temperature){
   const data = await res.json();
   if(data.error){
     const zlyKlucz = /API key not valid|API_KEY_INVALID/i.test(data.error.message||"");
-    const err = new Error(zlyKlucz ? "Google odrzuca klucz API jako nieprawidłowy. Wejdź w Ustawienia, dotknij „Sprawdź klucz” i wklej go jeszcze raz z AI Studio" : (data.error.message||"Błąd API")+" [HTTP "+res.status+"]");
+    const brakSrodkow = res.status===402 || /prepayment credits/i.test(data.error.message||"");
+    const err = new Error(brakSrodkow ? "Klucz działa, ale na koncie Google skończyły się opłacone środki na Gemini (HTTP "+res.status+"). Doładuj je na aistudio.google.com/billing albo utwórz w AI Studio klucz w projekcie bez płatności i wklej go w Ustawieniach" : zlyKlucz ? "Google odrzuca klucz API jako nieprawidłowy. Wejdź w Ustawienia, dotknij „Sprawdź klucz” i wklej go jeszcze raz z AI Studio" : (data.error.message||"Błąd API")+" [HTTP "+res.status+"]");
     err.status = res.status;
     throw err;
   }
@@ -367,7 +407,8 @@ async function callAI(parts, temperature){
 
   /* Plan: 3 próby na modelu głównym z odczekaniem (503/429 to chwilowe przeciążenie),
      potem 1 próba na modelu zapasowym. Inne błędy (zły klucz, 404) nie są ponawiane. */
-  const plan = [
+  const claude = isClaudeKey(S.apiKey);
+  const plan = claude ? [ { wait:0 }, { wait:2000 }, { wait:4000 } ] : [
     { model: GEMINI_MODEL, wait: 0 },
     { model: GEMINI_MODEL, wait: 1500 },
     { model: GEMINI_MODEL, wait: 3000 },
@@ -377,16 +418,19 @@ async function callAI(parts, temperature){
   for(const step of plan){
     if(step.wait) await sleep(step.wait);
     try{
-      text = await geminiRequest(step.model, parts, temperature);
+      text = claude ? await claudeRequest(parts) : await geminiRequest(step.model, parts, temperature);
       break;
     }catch(e){
       lastError = e;
-      const retryable = e.status===503 || e.status===429 || /high demand|overloaded|try again/i.test(e.message||"");
+      const retryable = e.status===503 || e.status===429 || e.status===529 || /high demand|overloaded|try again/i.test(e.message||"");
       if(!retryable) throw e;
     }
   }
+  if(text===null && claude) throw new Error("Serwery Anthropic są chwilowo przeciążone albo konto przekroczyło limit zapytań (3 próby). Odczekaj minutę i spróbuj ponownie albo wpisz kalorie ręcznie. ["+(lastError&&lastError.message||"")+"]");
   if(text===null) throw new Error("Serwery Google są chwilowo przeciążone (4 próby, także na modelu zapasowym). Odczekaj minutę i spróbuj ponownie albo wpisz kalorie ręcznie. ["+(lastError&&lastError.message||"")+"]");
-  const czysty = String(text).replace(/^\s*```(?:json)?/i,"").replace(/```\s*$/,"").trim();
+  let czysty = String(text).replace(/^\s*```(?:json)?/i,"").replace(/```\s*$/,"").trim();
+  const a = czysty.search(/[\[{]/), b = Math.max(czysty.lastIndexOf("}"), czysty.lastIndexOf("]"));
+  if(a>0 && b>a) czysty = czysty.slice(a, b+1);   // tekst wokół JSON-a, gdyby model coś dopisał
   try{ return JSON.parse(czysty); }
   catch{ throw new Error("Model odpowiedział w złym formacie"); }
 }
@@ -1036,8 +1080,8 @@ function profileFormHTML(mode){
     <label><div class="lbl" id="limit-lbl">${limitLblTxt(p)}</div>
       <input type="number" inputmode="numeric" id="prof-limit" value="${esc(window._limitDraft ?? p.limit ?? sug ?? "")}" oninput="window._limitTouched=true;window._limitDraft=this.value"></label>
     ${mode==="edit"?'<div class="hint" style="margin:-8px 0 12px">Zmiana limitu działa od bieżącego dnia. Historia zostaje bez zmian.</div>':""}
-    <label><div class="lbl">Klucz API Gemini (aistudio.google.com → Get API key)</div>
-      <input type="text" id="prof-key" class="${window._keyShow?"":"masked"}" value="${esc(window._keyDraft ?? (S&&S.apiKey) ?? "")}" oninput="window._keyDraft=this.value;keyInfo()" placeholder="AIza..." autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+    <label><div class="lbl">Klucz API: Gemini (aistudio.google.com) albo Claude (console.anthropic.com)</div>
+      <input type="text" id="prof-key" class="${window._keyShow?"":"masked"}" value="${esc(window._keyDraft ?? (S&&S.apiKey) ?? "")}" oninput="window._keyDraft=this.value;keyInfo()" placeholder="AIza... albo sk-ant-..." autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
     <div style="display:flex;gap:8px;margin:-6px 0 8px">
       <button type="button" style="flex:1" onclick="toggleKeyShow()" id="key-show-btn">${window._keyShow?"Ukryj klucz":"Pokaż klucz"}</button>
       <button type="button" style="flex:1" onclick="checkKey()">Sprawdź klucz</button>
@@ -1050,9 +1094,9 @@ function cleanKey(v){ return String(v||"").replace(/[\s\u200B-\u200D\u2060\uFEFF
 function keyInfoTxt(v){
   const k = cleanKey(v);
   if(!k) return "Brak klucza. Bez niego działa tylko ręczne wpisywanie kalorii.";
-  let t = `W polu: ${k.length} znaków, początek „${k.slice(0,4)}”, koniec „${k.slice(-4)}”.`;
+  let t = `W polu: ${k.length} znaków, początek „${k.slice(0,4)}”, koniec „${k.slice(-4)}”. ${isClaudeKey(k)?"To klucz Claude (Anthropic), zapytania są płatne z konta Anthropic.":"Aplikacja traktuje go jako klucz Gemini."}`;
   if(/…|\.\.\./.test(k)) t += " Klucz zawiera wielokropek, czyli to skrócony podgląd, a nie cały klucz. W AI Studio użyj przycisku kopiowania przy kluczu.";
-  else if(k.length<30) t += " To za krótko na klucz Gemini. Skopiuj go w AI Studio przyciskiem kopiowania, nie z listy.";
+  else if(k.length<30) t += " To za krótko na klucz API. Skopiuj go przyciskiem kopiowania, nie z listy.";
   else if(!/^[\x21-\x7E]+$/.test(k)) t += " Klucz zawiera nietypowe znaki. Skopiuj go jeszcze raz.";
   return t;
 }
@@ -1068,6 +1112,15 @@ async function checkKey(){
   if(!k){ keyInfo("Najpierw wklej klucz."); return; }
   if(!/^[\x21-\x7E]+$/.test(k)){ keyInfo(keyInfoTxt(k)); return; }
   keyInfo("Sprawdzam klucz...");
+  if(isClaudeKey(k)){
+    try{
+      const res = await fetch("https://api.anthropic.com/v1/models?limit=1", { headers:{ "x-api-key":k, "anthropic-version":"2026-10-21", "anthropic-dangerous-direct-browser-access":"true" } });
+      const data = await res.json().catch(()=>({}));
+      if(res.ok) keyInfo(keyInfoTxt(k)+" Anthropic przyjmuje ten klucz. Dotknij „"+(S?"Zapisz zmiany":"Zaczynamy")+"”, żeby go zapisać.");
+      else keyInfo(keyInfoTxt(k)+" "+claudeErrTxt((data.error&&data.error.message)||"", res.status)+".");
+    }catch(e){ keyInfo("Nie udało się połączyć z Anthropic. Sprawdź internet i spróbuj ponownie."); }
+    return;
+  }
   try{
     const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1", { headers:{ "x-goog-api-key": k } });
     const data = await res.json().catch(()=>({}));
